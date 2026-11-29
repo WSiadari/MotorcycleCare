@@ -1,0 +1,813 @@
+{
+ "version": 1,
+ "pose": "B",
+ "figure": {
+  "frame": [
+   1650,
+   1019
+  ],
+  "aspect": 1.6192,
+  "bikeWidthFraction": 0.8,
+  "camera": {
+   "yawDeg": 17,
+   "elevDeg": 6,
+   "focalMm": 90
+  }
+ },
+ "reveal": {
+  "video": "reveal.mp4",
+  "poster": "reveal_poster.webp",
+  "durationMs": 2400,
+  "handoffFrame": "design_source/renders/qa/figure_assembled.webp",
+  "frames": 144,
+  "size": [
+   1080,
+   668
+  ]
+ },
+ "base": {
+  "shadowed": {
+   "file": "base_shadowed.webp",
+   "bbox": [
+    0.09879,
+    0.19431,
+    0.80061,
+    0.67713
+   ],
+   "bbox_px": [
+    163,
+    198,
+    1484,
+    888
+   ],
+   "px3x": [
+    1321,
+    690
+   ]
+  },
+  "clean": {
+   "file": "base_clean.webp",
+   "bbox": [
+    0.09879,
+    0.19431,
+    0.80061,
+    0.67713
+   ],
+   "bbox_px": [
+    163,
+    198,
+    1484,
+    888
+   ],
+   "px3x": [
+    1321,
+    690
+   ]
+  }
+ },
+ "glow": {
+  "file": "cylinder_head_glow.webp",
+  "bbox": [
+   0.43515,
+   0.32974,
+   0.10182,
+   0.2002
+  ],
+  "bbox_px": [
+   718,
+   336,
+   886,
+   540
+  ],
+  "px3x": [
+   168,
+   204
+  ]
+ },
+ "shadows": {
+  "floor": {
+   "file": "shadow_floor.webp",
+   "bbox": [
+    0.00667,
+    0.64769,
+    0.97818,
+    0.33366
+   ],
+   "bbox_px": [
+    11,
+    660,
+    1625,
+    1000
+   ],
+   "px3x": [
+    1614,
+    340
+   ]
+  },
+  "floorOpen": {
+   "file": "shadow_floor_open.webp",
+   "bbox": [
+    0.00545,
+    0.64769,
+    0.98364,
+    0.33562
+   ],
+   "bbox_px": [
+    9,
+    660,
+    1632,
+    1002
+   ],
+   "px3x": [
+    1623,
+    342
+   ]
+  }
+ },
+ "layers": [
+  {
+   "id": "air_filter",
+   "kind": "tracked",
+   "context": "air_filter_ctx.webp",
+   "isolated": "air_filter_iso.webp",
+   "contextEntry": {
+    "file": "air_filter_ctx.webp",
+    "bbox": [
+     0.31697,
+     0.29048,
+     0.08061,
+     0.1315
+    ],
+    "bbox_px": [
+     523,
+     296,
+     656,
+     430
+    ],
+    "px3x": [
+     133,
+     134
+    ]
+   },
+   "isolatedEntry": {
+    "file": "air_filter_iso.webp",
+    "bbox": [
+     0.31333,
+     0.29048,
+     0.09273,
+     0.14328
+    ],
+    "bbox_px": [
+     517,
+     296,
+     670,
+     442
+    ],
+    "px3x": [
+     153,
+     146
+    ]
+   },
+   "zAssembled": 2,
+   "zExploded": 9,
+   "panelOrder": null,
+   "exploded": {
+    "dx": 0.00727,
+    "dy": -0.12873,
+    "scale": 1.01592,
+    "origin": [
+     0.37136,
+     0.34217
+    ]
+   }
+  },
+  {
+   "id": "engine_oil",
+   "kind": "tracked",
+   "context": "engine_oil_ctx.webp",
+   "isolated": "engine_oil_iso.webp",
+   "contextEntry": {
+    "file": "engine_oil_ctx.webp",
+    "bbox": [
+     0.42364,
+     0.64573,
+     0.10848,
+     0.08243
+    ],
+    "bbox_px": [
+     699,
+     658,
+     878,
+     742
+    ],
+    "px3x": [
+     179,
+     84
+    ]
+   },
+   "isolatedEntry": {
+    "file": "engine_oil_iso.webp",
+    "bbox": [
+     0.42364,
+     0.62709,
+     0.10848,
+     0.10108
+    ],
+    "bbox_px": [
+     699,
+     639,
+     878,
+     742
+    ],
+    "px3x": [
+     179,
+     103
+    ]
+   },
+   "zAssembled": 3,
+   "zExploded": 10,
+   "panelOrder": null,
+   "exploded": {
+    "dx": 0.00396,
+    "dy": 0.00362,
+    "scale": 1.00546,
+    "origin": [
+     0.47448,
+     0.69431
+    ]
+   }
+  },
+  {
+   "id": "oil_cap",
+   "kind": "tracked",
+   "context": "oil_cap_ctx.webp",
+   "isolated": "oil_cap_iso.webp",
+   "contextEntry": {
+    "file": "oil_cap_ctx.webp",
+    "bbox": [
+     0.53818,
+     0.63003,
+     0.01939,
+     0.04024
+    ],
+    "bbox_px": [
+     888,
+     642,
+     920,
+     683
+    ],
+    "px3x": [
+     32,
+     41
+    ]
+   },
+   "isolatedEntry": {
+    "file": "oil_cap_iso.webp",
+    "bbox": [
+     0.53636,
+     0.63003,
+     0.02121,
+     0.04514
+    ],
+    "bbox_px": [
+     885,
+     642,
+     920,
+     688
+    ],
+    "px3x": [
+     35,
+     46
+    ]
+   },
+   "zAssembled": 4,
+   "zExploded": 11,
+   "panelOrder": null,
+   "exploded": {
+    "dx": 0.01032,
+    "dy": -0.17077,
+    "scale": 1.01738,
+    "origin": [
+     0.54846,
+     0.64645
+    ]
+   }
+  },
+  {
+   "id": "brake_front",
+   "kind": "tracked",
+   "context": "brake_front_ctx.webp",
+   "isolated": "brake_front_iso.webp",
+   "contextEntry": {
+    "file": "brake_front_ctx.webp",
+    "bbox": [
+     0.22182,
+     0.61923,
+     0.06182,
+     0.10795
+    ],
+    "bbox_px": [
+     366,
+     631,
+     468,
+     741
+    ],
+    "px3x": [
+     102,
+     110
+    ]
+   },
+   "isolatedEntry": {
+    "file": "brake_front_iso.webp",
+    "bbox": [
+     0.22182,
+     0.61923,
+     0.06182,
+     0.10795
+    ],
+    "bbox_px": [
+     366,
+     631,
+     468,
+     741
+    ],
+    "px3x": [
+     102,
+     110
+    ]
+   },
+   "zAssembled": 5,
+   "zExploded": 12,
+   "panelOrder": null,
+   "exploded": {
+    "dx": 0.04998,
+    "dy": 0.10175,
+    "scale": 1.02155,
+    "origin": [
+     0.2601,
+     0.67467
+    ]
+   }
+  },
+  {
+   "id": "fairing",
+   "kind": "panel",
+   "context": "fairing_ctx.webp",
+   "isolated": "fairing_iso.webp",
+   "contextEntry": {
+    "file": "fairing_ctx.webp",
+    "bbox": [
+     0.14303,
+     0.06869,
+     0.27939,
+     0.39941
+    ],
+    "bbox_px": [
+     236,
+     70,
+     697,
+     477
+    ],
+    "px3x": [
+     461,
+     407
+    ]
+   },
+   "isolatedEntry": {
+    "file": "fairing_iso.webp",
+    "bbox": [
+     0.14303,
+     0.06869,
+     0.28,
+     0.39941
+    ],
+    "bbox_px": [
+     236,
+     70,
+     698,
+     477
+    ],
+    "px3x": [
+     462,
+     407
+    ]
+   },
+   "zAssembled": 11,
+   "zExploded": 8,
+   "panelOrder": 0,
+   "exploded": {
+    "dx": -0.03742,
+    "dy": -0.15145,
+    "scale": 1.02393,
+    "origin": [
+     0.22718,
+     0.31427
+    ]
+   }
+  },
+  {
+   "id": "tank",
+   "kind": "panel",
+   "context": "tank_ctx.webp",
+   "isolated": "tank_iso.webp",
+   "contextEntry": {
+    "file": "tank_ctx.webp",
+    "bbox": [
+     0.36,
+     0.21099,
+     0.27212,
+     0.16977
+    ],
+    "bbox_px": [
+     594,
+     215,
+     1043,
+     388
+    ],
+    "px3x": [
+     449,
+     173
+    ]
+   },
+   "isolatedEntry": {
+    "file": "tank_iso.webp",
+    "bbox": [
+     0.33697,
+     0.21099,
+     0.29515,
+     0.16977
+    ],
+    "bbox_px": [
+     556,
+     215,
+     1043,
+     388
+    ],
+    "px3x": [
+     487,
+     173
+    ]
+   },
+   "zAssembled": 8,
+   "zExploded": 4,
+   "panelOrder": 2,
+   "exploded": {
+    "dx": 0.00555,
+    "dy": -0.20697,
+    "scale": 1.01274,
+    "origin": [
+     0.50967,
+     0.25674
+    ]
+   }
+  },
+  {
+   "id": "side_cover",
+   "kind": "panel",
+   "context": "side_cover_ctx.webp",
+   "isolated": "side_cover_iso.webp",
+   "contextEntry": {
+    "file": "side_cover_ctx.webp",
+    "bbox": [
+     0.2097,
+     0.38567,
+     0.33636,
+     0.39352
+    ],
+    "bbox_px": [
+     346,
+     393,
+     901,
+     794
+    ],
+    "px3x": [
+     555,
+     401
+    ]
+   },
+   "isolatedEntry": {
+    "file": "side_cover_iso.webp",
+    "bbox": [
+     0.2097,
+     0.38567,
+     0.33636,
+     0.39352
+    ],
+    "bbox_px": [
+     346,
+     393,
+     901,
+     794
+    ],
+    "px3x": [
+     555,
+     401
+    ]
+   },
+   "zAssembled": 9,
+   "zExploded": 5,
+   "panelOrder": 4,
+   "exploded": {
+    "dx": 0.02536,
+    "dy": 0.08503,
+    "scale": 1.03052,
+    "origin": [
+     0.38712,
+     0.51513
+    ]
+   }
+  },
+  {
+   "id": "belly",
+   "kind": "panel",
+   "context": "belly_ctx.webp",
+   "isolated": "belly_iso.webp",
+   "contextEntry": {
+    "file": "belly_ctx.webp",
+    "bbox": [
+     0.14242,
+     0.40628,
+     0.2103,
+     0.26006
+    ],
+    "bbox_px": [
+     235,
+     414,
+     582,
+     679
+    ],
+    "px3x": [
+     347,
+     265
+    ]
+   },
+   "isolatedEntry": {
+    "file": "belly_iso.webp",
+    "bbox": [
+     0.14242,
+     0.40628,
+     0.2103,
+     0.26006
+    ],
+    "bbox_px": [
+     235,
+     414,
+     582,
+     679
+    ],
+    "px3x": [
+     347,
+     265
+    ]
+   },
+   "zAssembled": 10,
+   "zExploded": 6,
+   "panelOrder": 3,
+   "exploded": {
+    "dx": -0.00631,
+    "dy": 0.04803,
+    "scale": 1.01348,
+    "origin": [
+     0.21828,
+     0.48603
+    ]
+   }
+  },
+  {
+   "id": "seat",
+   "kind": "panel",
+   "context": "seat_ctx.webp",
+   "isolated": "seat_iso.webp",
+   "contextEntry": {
+    "file": "seat_ctx.webp",
+    "bbox": [
+     0.57212,
+     0.21394,
+     0.1,
+     0.09028
+    ],
+    "bbox_px": [
+     944,
+     218,
+     1109,
+     310
+    ],
+    "px3x": [
+     165,
+     92
+    ]
+   },
+   "isolatedEntry": {
+    "file": "seat_iso.webp",
+    "bbox": [
+     0.57212,
+     0.21394,
+     0.1,
+     0.09127
+    ],
+    "bbox_px": [
+     944,
+     218,
+     1109,
+     311
+    ],
+    "px3x": [
+     165,
+     93
+    ]
+   },
+   "zAssembled": 7,
+   "zExploded": 3,
+   "panelOrder": 5,
+   "exploded": {
+    "dx": 0.02808,
+    "dy": -0.166,
+    "scale": 1.00522,
+    "origin": [
+     0.62088,
+     0.25781
+    ]
+   }
+  },
+  {
+   "id": "tail",
+   "kind": "panel",
+   "context": "tail_ctx.webp",
+   "isolated": "tail_iso.webp",
+   "contextEntry": {
+    "file": "tail_ctx.webp",
+    "bbox": [
+     0.37455,
+     0.09912,
+     0.52788,
+     0.41413
+    ],
+    "bbox_px": [
+     618,
+     101,
+     1489,
+     523
+    ],
+    "px3x": [
+     871,
+     422
+    ]
+   },
+   "isolatedEntry": {
+    "file": "tail_iso.webp",
+    "bbox": [
+     0.36182,
+     0.09912,
+     0.54061,
+     0.41413
+    ],
+    "bbox_px": [
+     597,
+     101,
+     1489,
+     523
+    ],
+    "px3x": [
+     892,
+     422
+    ]
+   },
+   "zAssembled": 6,
+   "zExploded": 2,
+   "panelOrder": 6,
+   "exploded": {
+    "dx": 0.04821,
+    "dy": -0.12545,
+    "scale": 1.00226,
+    "origin": [
+     0.68358,
+     0.30586
+    ]
+   }
+  },
+  {
+   "id": "front_fender",
+   "kind": "panel",
+   "context": "front_fender_ctx.webp",
+   "isolated": "front_fender_iso.webp",
+   "contextEntry": {
+    "file": "front_fender_ctx.webp",
+    "bbox": [
+     0.09758,
+     0.46909,
+     0.14788,
+     0.1001
+    ],
+    "bbox_px": [
+     161,
+     478,
+     405,
+     580
+    ],
+    "px3x": [
+     244,
+     102
+    ]
+   },
+   "isolatedEntry": {
+    "file": "front_fender_iso.webp",
+    "bbox": [
+     0.09758,
+     0.46418,
+     0.16,
+     0.105
+    ],
+    "bbox_px": [
+     161,
+     473,
+     425,
+     580
+    ],
+    "px3x": [
+     264,
+     107
+    ]
+   },
+   "zAssembled": 12,
+   "zExploded": 7,
+   "panelOrder": 1,
+   "exploded": {
+    "dx": -0.01066,
+    "dy": -0.07505,
+    "scale": 1.00902,
+    "origin": [
+     0.15392,
+     0.51358
+    ]
+   }
+  }
+ ],
+ "zAssembled": [
+  "base",
+  "cylinder_head_glow",
+  "air_filter",
+  "engine_oil",
+  "oil_cap",
+  "brake_front",
+  "tail",
+  "seat",
+  "tank",
+  "side_cover",
+  "belly",
+  "fairing",
+  "front_fender"
+ ],
+ "zExploded": [
+  "base",
+  "cylinder_head_glow",
+  "tail",
+  "seat",
+  "tank",
+  "side_cover",
+  "belly",
+  "front_fender",
+  "fairing",
+  "air_filter",
+  "engine_oil",
+  "oil_cap",
+  "brake_front"
+ ],
+ "anchors": {
+  "engine_oil": {
+   "layer": "oil_cap",
+   "uv": [
+    0.55116,
+    0.65518
+   ],
+   "callout": "02"
+  },
+  "brake_pads": {
+   "layer": "brake_front",
+   "uv": [
+    0.25431,
+    0.67542
+   ],
+   "callout": "01"
+  },
+  "air_filter": {
+   "layer": "air_filter",
+   "uv": [
+    0.36383,
+    0.36471
+   ],
+   "callout": "03"
+  },
+  "spark_plug": {
+   "layer": "base",
+   "uv": [
+    0.49711,
+    0.34726
+   ],
+   "callout": "04"
+  }
+ },
+ "fallback": "figure_final.webp",
+ "qa": {
+  "psnrAssembledVsBeautyDb": 47.25
+ }
+}

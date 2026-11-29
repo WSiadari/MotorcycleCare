@@ -54,3 +54,13 @@ CLAUDE.md
 AGENTS.md
 .cursor/
 PROMPT*.md
+
+# Welcome screen 3D sources and render outputs
+design_source/scooter/*
+!design_source/scooter/LICENSE.txt
+design_source/blender/
+design_source/renders/
+.review/
+
+# Python caches of the render tools (*.pyc is covered under Miscellaneous)
+__pycache__/

@@ -1,0 +1,21 @@
+Asset: Motorcycle SZH2I2 Demo
+Author: ChamberSu
+Source: https://skfb.ly/6RzN6
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License URL: https://creativecommons.org/licenses/by/4.0/
+
+Original Attribution:
+"Motorcycle SZH2I2 Demo" (https://skfb.ly/6RzN6) by ChamberSu is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+Project: MotorcycleCare
+
+Intended Use:
+Welcome screen, motorcycle hero animation, exploded-view component visualization, and maintenance information visualization.
+
+Planned Modifications:
+- Mesh and component separation
+- Material and color adjustments
+- Lighting and camera adjustments
+- Exploded-view animation
+- Rendering / export optimization for mobile app usage

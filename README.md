@@ -132,6 +132,9 @@ Untuk registrasi akun Admin baru, gunakan staff code `ADM-2026`. Akun demo lainn
 - `docs/diagrams/MotorcycleCare.drawio`: use case diagram, class diagram, activity diagram (Motorcycle Owner,
   Mechanic, Admin), sequence diagram, ERD, dan DFD level 0 sampai 2.
 - `docs/CONSISTENCY.md`: pemetaan elemen diagram ke layar, class, dan tabel database.
+- `docs/design/welcome-screen.md`: konsep, storyboard, dan spesifikasi welcome screen 3D; aset dibuat dengan
+  pipeline `tools/welcome_render/`. Model 3D "Motorcycle SZH2I2 Demo" oleh ChamberSu (CC BY 4.0, dimodifikasi),
+  rincian kredit dan perubahan di `docs/ASSETS.md`.
 - File Figma di root repo: desain antarmuka untuk setiap role.
   - `MotorcycleCare – User App Prototype.fig`
   - `MotorcycleCare - Mechanic UI (Orange).fig`
