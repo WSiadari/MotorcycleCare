@@ -99,6 +99,46 @@ class MockBackend implements Backend {
   @override
   Future<void> signOut() async {}
 
+  /// Reset code of every demo account (no email is sent in the demo).
+  static const resetCode = '123456';
+
+  final _resetRequested = <String>{};
+  String? _resetVerified;
+
+  @override
+  Future<void> requestPasswordReset(String email) async {
+    _resetRequested.add(email.trim().toLowerCase());
+  }
+
+  @override
+  Future<void> verifyResetCode(String email, String code) async {
+    final e = email.trim().toLowerCase();
+    final known = _users.any((u) => u.email.toLowerCase() == e);
+    // an unknown email gets the same answer as a wrong code
+    if (!known || !_resetRequested.contains(e) || code.trim() != resetCode) {
+      throw const BackendException(resetCodeError);
+    }
+    _resetRequested.remove(e);
+    _resetVerified = e;
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    final e = _resetVerified;
+    if (e == null) throw const BackendException(resetSessionError);
+    if (newPassword.length < 8) throw const BackendException('Use at least 8 characters.');
+    final user = _users.firstWhere((u) => u.email.toLowerCase() == e);
+    _passwords[user.email] = newPassword;
+    _resetVerified = null;
+  }
+
+  /// The first demo account of [role] with its current password (the login screen's demo chips; a password
+  /// changed with a reset code in the demo is the one filled in).
+  ({String email, String password}) demoLogin(UserRole role) {
+    final user = _users.firstWhere((u) => u.role == role && u.active && _passwords.containsKey(u.email));
+    return (email: user.email, password: _passwords[user.email]!);
+  }
+
   Workshop _findOrCreateWorkshop(String name) {
     final n = name.trim();
     final found = _workshops.where((w) => w.name.toLowerCase() == n.toLowerCase()).firstOrNull;

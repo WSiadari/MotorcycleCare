@@ -208,6 +208,42 @@ void main() {
     });
   });
 
+  group('password reset (demo)', () {
+    test('a code is "sent" for any valid email; only a registered one can use it', () async {
+      final app = AppState.seeded();
+      expect(await app.requestPasswordReset('not-an-email'), 'Enter a valid email, e.g. name@email.com.');
+      expect(await app.requestPasswordReset('nobody@mail.com'), isNull); // same answer as for an account
+      expect(await app.verifyResetCode('nobody@mail.com', MockBackend.resetCode), resetCodeError);
+      expect(await app.requestPasswordReset('rizky@mail.com'), isNull);
+      expect(await app.verifyResetCode('rizky@mail.com', '12345'), 'Enter the 6-digit code from the email.');
+      expect(await app.verifyResetCode('rizky@mail.com', '654321'), resetCodeError);
+    });
+
+    test('123456, then a new password: the old one stops working, the demo chip follows', () async {
+      final app = AppState.seeded();
+      final backend = app.backend as MockBackend;
+      expect(await app.updatePassword('whatever-123'), resetSessionError); // no code verified
+      expect(await app.verifyResetCode('budi@mail.com', MockBackend.resetCode), resetCodeError); // none requested
+      await app.requestPasswordReset(' Budi@mail.com ');
+      expect(await app.verifyResetCode('budi@mail.com', MockBackend.resetCode), isNull);
+      expect(await app.updatePassword('short'), 'Use at least 8 characters.');
+      expect(await app.updatePassword('budi-baru-2026'), isNull);
+      expect(app.currentUser, isNull);
+      expect(await app.login('budi@mail.com', 'budi123'), isNotNull);
+      expect(await app.login('budi@mail.com', 'budi-baru-2026'), isNull);
+      expect(backend.demoLogin(UserRole.mechanic), (email: 'budi@mail.com', password: 'budi-baru-2026'));
+      // the code works once
+      expect(await app.updatePassword('another-one-1'), resetSessionError);
+    });
+
+    test('demo chips: the first active account of each role', () {
+      final b = MockBackend();
+      expect(b.demoLogin(UserRole.owner), (email: 'rizky@mail.com', password: 'rizky123'));
+      expect(b.demoLogin(UserRole.mechanic), (email: 'budi@mail.com', password: 'budi123'));
+      expect(b.demoLogin(UserRole.admin), (email: 'dina@mail.com', password: 'dina123'));
+    });
+  });
+
   group('admin', () {
     test('system report and recent changes', () async {
       final (app, _) = await signIn('dina@mail.com', 'dina123');

@@ -282,6 +282,58 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> signOut() => _db.auth.signOut();
 
+  /// Auth errors of the reset flow in words for users; the rest keep Supabase's message.
+  static BackendException _resetError(AuthException e) {
+    final code = e.code ?? '';
+    final m = e.message.toLowerCase();
+    if (e.statusCode == '429' || code.contains('rate_limit') || m.contains('rate limit') || m.contains('security purposes')) {
+      return const BackendException('Too many requests. Wait a minute, then try again.');
+    }
+    if (code == 'otp_expired' || m.contains('expired') || (m.contains('invalid') && m.contains('token'))) {
+      return const BackendException(resetCodeError);
+    }
+    if (code == 'same_password' || m.contains('different from the old')) {
+      return const BackendException('Use a password you have not used for this account before.');
+    }
+    if (code == 'weak_password' || m.contains('password should be')) {
+      return const BackendException('Use at least 8 characters.');
+    }
+    return BackendException(e.message);
+  }
+
+  @override
+  Future<void> requestPasswordReset(String email) async {
+    try {
+      // the "Reset Password" email template carries {{ .Token }}, the 6-digit code (see README)
+      await _db.auth.resetPasswordForEmail(email.trim());
+    } on AuthException catch (e) {
+      throw _resetError(e);
+    }
+  }
+
+  @override
+  Future<void> verifyResetCode(String email, String code) async {
+    try {
+      // a valid recovery code signs the account in for the password change that follows
+      await _db.auth.verifyOTP(email: email.trim(), token: code.trim(), type: OtpType.recovery);
+    } on AuthException catch (e) {
+      throw _resetError(e);
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    if (_db.auth.currentUser == null) throw const BackendException(resetSessionError);
+    try {
+      await _db.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (e) {
+      // the recovery session stays, so another password can be tried
+      throw _resetError(e);
+    }
+    // the user logs in again with the new password
+    await _db.auth.signOut();
+  }
+
   @override
   Future<UserAccount> updateProfile({
     required UserAccount user,

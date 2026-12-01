@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/motion.dart';
 
-/// Route from the welcome screen to Register or Log in: the next page rises 24 dp and fades in,
-/// while the welcome figure fades and moves up 16 dp (see [WelcomeExitTransition]). Back reverses it.
+/// Route from the welcome screen to Register or Log in, and between the auth pages: the next page rises
+/// 24 dp and fades in, while the welcome figure fades and moves up 16 dp (see [WelcomeExitTransition]).
+/// Back reverses it. With reduced motion the page only crossfades.
 class WelcomeRoute<T> extends PageRouteBuilder<T> {
   WelcomeRoute({required WidgetBuilder builder})
       : super(
@@ -12,6 +13,7 @@ class WelcomeRoute<T> extends PageRouteBuilder<T> {
           pageBuilder: (context, _, __) => builder(context),
           transitionsBuilder: (context, animation, _, child) {
             final t = CurvedAnimation(parent: animation, curve: Motion.decelerate, reverseCurve: Motion.accelerate);
+            if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return FadeTransition(opacity: t, child: child);
             return AnimatedBuilder(
               animation: t,
               child: child,

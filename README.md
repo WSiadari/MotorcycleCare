@@ -8,6 +8,9 @@ mencapai 100 % (km atau bulan, mana yang lebih dulu).
 
 ## Fitur
 
+**Semua role**
+- Lupa password: reset dengan kode 6 digit yang dikirim ke email
+
 **Motorcycle Owner**
 - Registrasi dan login
 - Menambah dan memilih motor dari katalog
@@ -101,8 +104,9 @@ File APK ada di `build/app/outputs/flutter-apk/app-release.apk`.
 | Mechanic | budi@mail.com | budi123 |
 | Admin | dina@mail.com | dina123 |
 
-Untuk registrasi akun Admin baru, gunakan staff code `ADM-2026`. Akun demo lainnya tercantum di
-`lib/data/mock_data.dart`.
+Di mode demo, layar Log in menampilkan chip **Try a demo account** (Owner, Mechanic, Admin) yang mengisi email dan
+password akun di atas tanpa langsung login. Untuk registrasi akun Admin baru, gunakan staff code `ADM-2026`. Kode
+reset password untuk semua akun demo adalah `123456`. Akun demo lainnya tercantum di `lib/data/mock_data.dart`.
 
 ## Konfigurasi Supabase (opsional)
 
@@ -111,15 +115,34 @@ Untuk registrasi akun Admin baru, gunakan staff code `ADM-2026`. Akun demo lainn
    skema versi 1, jalankan `supabase/migration_v2.sql` lebih dulu.
 3. Di **Authentication → Sign In / Providers → Email**, matikan **Confirm email**. Pengaturan ini dibutuhkan untuk
    registrasi Mechanic dan Admin.
-4. Deploy Edge Functions:
+4. Agar reset password memakai kode 6 digit, buka **Authentication → Emails → Templates → Reset Password**
+   (di dashboard versi lama: **Authentication → Email Templates → Reset Password**). Ganti isi email bawaan, yang
+   berisi tautan, dengan teks yang memuat `{{ .Token }}`:
+
+   Subject:
+   ```
+   Your MotorcycleCare reset code
+   ```
+   Message body:
+   ```html
+   <h2>Reset your password</h2>
+   <p>Enter this code in the MotorcycleCare app to set a new password:</p>
+   <p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+   <p>The code works for a limited time. If you didn't ask to reset your password, you can ignore this email.</p>
+   ```
+
+   Aplikasi meminta tepat 6 digit, jadi biarkan **Email OTP Length** di **Authentication → Sign In / Providers →
+   Email** bernilai 6 (bawaan). Layanan email bawaan Supabase hanya mengirim beberapa email per jam; untuk
+   pemakaian nyata, atur SMTP sendiri di **Authentication → Emails → SMTP Settings**.
+5. Deploy Edge Functions:
    ```bash
    npx supabase functions deploy admin-create-user
    npx supabase functions deploy admin-delete-user
    ```
-5. Salin `supabase.example.json` menjadi `supabase.json`, lalu isi `SUPABASE_URL` dan `SUPABASE_KEY` dengan
+6. Salin `supabase.example.json` menjadi `supabase.json`, lalu isi `SUPABASE_URL` dan `SUPABASE_KEY` dengan
    Project URL dan *publishable key*. File `supabase.json` sudah tercantum di `.gitignore` dan tidak boleh
    di-commit.
-6. Jalankan aplikasi:
+7. Jalankan aplikasi:
    ```bash
    flutter run --dart-define-from-file=supabase.json
    ```
@@ -132,6 +155,8 @@ Untuk registrasi akun Admin baru, gunakan staff code `ADM-2026`. Akun demo lainn
 - `docs/diagrams/MotorcycleCare.drawio`: use case diagram, class diagram, activity diagram (Motorcycle Owner,
   Mechanic, Admin), sequence diagram, ERD, dan DFD level 0 sampai 2.
 - `docs/CONSISTENCY.md`: pemetaan elemen diagram ke layar, class, dan tabel database.
+- `tools/diagrams/check_drawio.py`: pemeriksaan struktur file draw.io (id unik, edge tanpa ujung menggantung, bentuk
+  baru yang bertumpuk).
 - `docs/design/welcome-screen.md`: konsep, storyboard, dan spesifikasi welcome screen 3D; aset dibuat dengan
   pipeline `tools/welcome_render/`. Model 3D "Motorcycle SZH2I2 Demo" oleh ChamberSu (CC BY 4.0, dimodifikasi),
   rincian kredit dan perubahan di `docs/ASSETS.md`.

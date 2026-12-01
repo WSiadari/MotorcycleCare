@@ -1,17 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/motion.dart';
-import '../../widgets/app_icon.dart';
 import '../../widgets/common.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -22,17 +21,21 @@ import 'welcome/figure_manifest.dart';
 import 'welcome/figure_stage.dart';
 import 'welcome/figure_timeline.dart';
 import 'welcome/focus_director.dart';
-import 'welcome/inspection.dart';
+import 'welcome/guide.dart';
+import 'welcome/guide_layer.dart';
+import 'welcome/mascot.dart';
 import 'welcome/odometer_strip.dart';
+import 'welcome/stage_composer.dart';
 import 'welcome/welcome_demo.dart';
 import 'welcome/welcome_layout.dart';
 import 'welcome/welcome_route.dart';
 
 /// Welcome screen: a demo sport bike (3D model rendered in layers) on a studio floor. After a short intro
 /// (orbit clip, odometer rolling to 12,750 km) a virtual camera tours the components by service priority
-/// without end: it moves and zooms to each one, the component comes out of the bike and grows, its status
-/// is shown, and it goes back. Taps on a component, its glyph or the component bar cut in; the km ruler
-/// can be scrubbed at any time.
+/// without end: it moves and zooms to each one, the component comes out of the bike and grows, and the
+/// guide mascot, which follows the camera from corner to corner, says in its balloon why that part needs
+/// a service or not yet, by its km. Taps on a component, its glyph or the component bar cut in; the km
+/// ruler can be scrubbed at any time.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
     super.key,
@@ -126,16 +129,26 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
   VideoPlayerController? _video;
   bool _revealing = false;
   bool _introDone = false;
-
-  /// The intro timeline was played (not set to its end): the loop then goes straight into the inspection.
-  bool _introPlaying = false;
   double? _scrubKm;
+
+  /// The guide mascot (null until loaded, or when it cannot be).
+  MascotAssets? _mascot;
+
+  /// Spots of the guide per topic and balloon size, and the last one used per topic (kept while it works,
+  /// so the guide does not jump when its sentence changes).
+  final Map<Object, GuidePlacement> _spots = {};
+  final Map<GuideTopic, GuidePlacement> _lastSpot = {};
+
+  /// Km the guide speaks of: the demo odometer, or the scrubbed km (at most every 150 ms).
+  int _guideKm = WelcomeDemo.odometerKm;
+  Timer? _guideTimer;
   double _scrubFrom = 0;
   final Map<String, _Spring> _lifts = {};
   Duration _lastSpringTick = Duration.zero;
   bool _loading = false;
   WelcomeLayout? _layout;
   StageGeometry? _geometry;
+  StageComposer? _composer;
 
   /// Frames left in which the layers are painted under the opaque reveal poster, so that their textures
   /// are ready before the handoff instead of costing a frame at the handoff.
@@ -176,15 +189,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     WidgetsBinding.instance.addObserver(this);
     _intro.addListener(_onIntro);
     _intro.addStatusListener((s) {
-      if (s == AnimationStatus.completed) _finishIntro(played: _introPlaying);
+      if (s == AnimationStatus.completed) _finishIntro();
     });
     _scrubBack.addListener(() {
       if (_scrubKm != null && _scrubBack.isAnimating) {
         _scrubKm = _scrubFrom + (WelcomeDemo.odometerKm - _scrubFrom) * _scrubBack.value;
+        _followKm();
       }
     });
     _scrubBack.addStatusListener((s) {
-      if (s == AnimationStatus.completed) setState(() => _scrubKm = null);
+      if (s == AnimationStatus.completed) {
+        setState(() => _scrubKm = null);
+        _followKm();
+      }
     });
     _entrance.forward();
     FigureText.prewarm();
@@ -203,7 +220,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     _layout = l;
     final m = _manifest;
     if (!changed || m == null) return;
+    _spots.clear();
+    _lastSpot.clear();
     _geometry = _geometryFor(l, m);
+    _composer = StageComposer(manifest: m, geometry: _geometry!, specs: _specs);
     final d = _director;
     if (d != null) d.rig = _rigFor(_geometry!, m);
   }
@@ -249,9 +269,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
   StageGeometry _geometryFor(WelcomeLayout l, FigureManifest m) => StageGeometry.of(
         Size(l.size.width, l.hero),
         top: l.topInset + WelcomeLayout.wordmarkHeight,
+        lane: l.lane,
+        side: WelcomeLayout.side,
         frameAspect: m.aspect,
-        bikeWidthFraction: m.bikeWidthFraction,
-        bike: m.assembledBounds,
+        bike: m.standing,
       );
 
   Future<void> _load() async {
@@ -264,6 +285,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     }
     if (!mounted) return;
     _geometry = _geometryFor(_layout!, _manifest!);
+    _composer = StageComposer(manifest: _manifest!, geometry: _geometry!, specs: _specs);
     // the poster (first frame of the reveal) is on screen while the layers decode
     Future<bool>? videoReady;
     if (_willReveal) {
@@ -273,6 +295,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       setState(() {});
     }
     final watch = Stopwatch()..start();
+    // the guide loads alongside; without it the page works as before
+    final mascot = MascotAssets.load(_bundle, config).then<MascotAssets?>((a) => a, onError: (_) => null);
     try {
       final assets = await FigureAssetLoader.load(_bundle, config);
       WelcomeScreen.debugDecodedBytes = assets.decodedBytes;
@@ -286,7 +310,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     } catch (_) {
       _layersFailed = true;
     }
-    if (!mounted) return;
+    final guide = await mascot;
+    if (!mounted) {
+      guide?.dispose();
+      return;
+    }
+    _mascot = guide;
     setState(() {});
     _start(videoReady == null ? false : await videoReady);
   }
@@ -332,7 +361,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       return;
     }
     WelcomeScreen.autoplayedThisSession = true;
-    _introPlaying = true;
     if (_revealing && videoReady && _video != null) {
       _video!.play();
       _intro.forward(from: 0);
@@ -351,9 +379,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     }
   }
 
-  /// End of the intro timeline. [played]: the kilometres act ran, so the loop goes straight into the
-  /// inspection (reveal, kilometres, inspection); otherwise it starts at the wide shot.
-  void _finishIntro({bool played = false}) {
+  /// End of the intro timeline: the loop starts at the wide shot, where the guide greets, then the
+  /// inspection follows.
+  void _finishIntro() {
     if (_introDone) return;
     _introDone = true;
     _revealing = false;
@@ -362,7 +390,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     if (!mounted) return;
     setState(() {});
     // the loop's clock and timers start with the next frame
-    SchedulerBinding.instance.addPostFrameCallback((_) => _startLoop(atInspection: played));
+    SchedulerBinding.instance.addPostFrameCallback((_) => _startLoop());
   }
 
   // ------------------------------------------------------------------ focus loop
@@ -383,13 +411,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       ..start();
   }
 
-  void _startLoop({bool atInspection = false}) {
+  void _startLoop() {
     if (!mounted || _pinned) return;
     _director ??= _newDirector();
     final d = _director;
     if (d == null) return;
     _setClock(0);
-    d.start(0, atInspection: atInspection);
+    d.start(0);
     _frame = d.sample(0);
     if (!_backgrounded && !_covered) _kickLoop();
   }
@@ -546,8 +574,25 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       if ((from < due && to >= due) || (from >= due && to < due)) haptic(hapticSelection);
     }
     setState(() => _scrubKm = to);
+    _followKm();
     if (_focus == null) _retarget();
   }
+
+  /// The guide's sentence and face follow the scrubbed km at most every 150 ms, and settle 150 ms after
+  /// the last change (back on the demo km once the ruler is released).
+  void _followKm() {
+    if ((_scrubKm ?? WelcomeDemo.odometerKm).round() == _guideKm) return;
+    if (_guideTimer?.isActive ?? false) return;
+    _guideTimer = Timer(Motion.guideScrubDebounce, () {
+      if (!mounted) return;
+      final km = (_scrubKm ?? WelcomeDemo.odometerKm).round();
+      if (km != _guideKm) setState(() => _guideKm = km);
+      _followKm();
+    });
+  }
+
+  /// A tap on the guide: it says its sentence again (the layer makes it talk and jump); the loop goes on.
+  void _tapGuide() => haptic(hapticLight);
 
   void _scrubEnd() {
     final from = _scrubKm;
@@ -603,6 +648,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     _wakeTimer?.cancel();
     _thawTimer?.cancel();
     _blockTimer?.cancel();
+    _guideTimer?.cancel();
     _springTicker.dispose();
     _loopTicker.dispose();
     for (final c in [_intro, _entrance, _scrubBack]) {
@@ -610,6 +656,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     }
     _video?.dispose();
     _assets?.dispose();
+    _mascot?.dispose();
     super.dispose();
   }
 
@@ -637,9 +684,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       ),
     );
   }
-
-  /// Status bar and wordmark row, kept clear of the zoomed stage.
-  double get _wordmarkBand => (_layout?.topInset ?? 0) + 44;
 
   /// Km of the data shown (scrub, or the odometer of the intro / today).
   double _dataKm(FigureState st) => _scrubKm ?? st.km;
@@ -697,95 +741,61 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     if (f == null || !_introDone) {
       return FigureTimeline.at(t, man, scrubKm: _scrubKm, liftOverrides: _liftOverrides);
     }
-    final key = f.popKey;
-    final spec = key == null ? null : _specs[key];
-    final panelOpen = (f.pop * 1.6).clamp(0.0, 1.0);
-    final inFocus = f.focus != null;
-    // panels: the inspection's, or the ones a focus shot opens for its component
-    final panels = <String, double>{...f.panels};
-    for (final e in (spec?.panels ?? const <String, double>{}).entries) {
-      panels[e.key] = math.max(panels[e.key] ?? 0, e.value * panelOpen);
-    }
-    // lifts: today's (or the scrubbed ones at the wide shot), carried toward the inspection lifts
-    var lifts = inFocus ? null : _liftOverrides;
-    if (f.parts > 0) {
-      final base = lifts ?? FigureTimeline.targetLifts(WelcomeDemo.odometerKm);
-      lifts = {
-        for (final c in WelcomeDemo.components)
-          c.anchor: (base[c.anchor] ?? 0) +
-              ((Inspection.parts[c.anchor] ?? base[c.anchor] ?? 0) - (base[c.anchor] ?? 0)) * f.parts,
-      };
-    }
-    return FigureTimeline.at(
-      Acts.total,
-      man,
-      // during a focus the stage keeps today's lifts; only the focused component's data follows a scrub
-      scrubKm: inFocus ? null : _scrubKm,
-      liftOverrides: lifts,
-      panels: panels,
-      glow: f.parts,
-      veil: 0.15 * f.dim,
-      lit: key == 'spark_plug' ? f.pop : 0,
-      hidden: key != null && f.pop > 0 ? popLayers[key]!.toSet() : const {},
-    );
+    return _composer!.stage(f, scrubKm: _scrubKm, liftOverrides: _liftOverrides);
   }
 
-  PopOut? _popOut(FigureState st, DirectorFrame f, StageGeometry g) {
-    final key = f.popKey;
-    if (key == null || f.pop <= 0) return null;
-    final layers = popLayers[key]!;
-    final spec = _specs[key]!;
-    final present = spec.present;
-    if (layers.isEmpty || present == null) return null;
-    final man = _manifest!;
-    Rect? r;
-    for (final id in layers) {
-      final l = man.layer(id);
-      final b = st.layerDestRect(l, l.isolated, g.box);
-      r = r == null ? b : r.expandToInclude(b);
-    }
-    final centre = r!.center;
-    // path on screen: leaves along the mounting axis, then bends to the presentation place
-    final e = man.layer(layers.first).exploded.offset;
-    final dir = Offset(e.dx * g.box.width, e.dy * g.box.height);
-    final axis = dir.distance == 0 ? const Offset(0, -1) : dir / dir.distance;
-    final cam = f.camera;
-    final rest = g.wideToScreen(centre, cam);
-    final ctrl = rest + axis * spec.popTravel;
-    final target = g.inRoom(present);
-    final t = f.pop;
-    final onPath = rest * ((1 - t) * (1 - t)) + ctrl * (2 * (1 - t) * t) + target * (t * t);
-    final screenOffset = onPath - rest + Offset(0, -f.float);
-    return PopOut(centre: centre, offset: screenOffset / cam.zoom, scale: spec.popScale, amount: t);
-  }
 
   Widget _hero(WelcomeLayout layout) {
     final man = _manifest;
     final g = _geometry;
-    return ClipRect(
-      child: Stack(fit: StackFit.expand, children: [
-        if (man != null && g != null && !_figureFailed)
-          AnimatedBuilder(
+    return Stack(fit: StackFit.expand, children: [
+      // the stage stays below the header: the zoomed bike never runs under the wordmark
+      if (man != null && g != null && !_figureFailed)
+        ClipRect(
+          clipper: _RectClipper(g.room),
+          child: AnimatedBuilder(
             animation: Listenable.merge([_intro, _scrubBack]),
             builder: (context, _) => _stage(man, g),
           ),
-        Positioned(
-          left: WelcomeLayout.side,
-          top: layout.topInset + 8,
-          height: 40,
-          child: _entry(0, const _Wordmark()),
         ),
-      ]),
-    );
+      Positioned(
+        left: WelcomeLayout.side,
+        top: layout.topInset + 8,
+        height: 40,
+        child: _entry(0, const _Wordmark()),
+      ),
+    ]);
+  }
+
+  /// Spot of the guide for [topic] with its current sentence (cached per balloon size).
+  GuidePlacement _spotFor(GuideTopic topic, StageGeometry g, FigureManifest man, TextScaler scaler) {
+    final line = Guide.line(topic, _guideKm);
+    final balloons = line == null ? const <Size>[] : GuideBalloon.sizes(line, scaler);
+    final key = (topic, line?.text, scaler);
+    final cached = _spots[key];
+    if (cached != null) return _lastSpot[topic] = cached;
+    final d = _director ?? _newDirector()!;
+    final spot =
+        _composer!.guideSpot(topic, d, balloons: balloons, side: WelcomeLayout.side, keep: _lastSpot[topic]);
+    if (_spots.length > 64) _spots.clear();
+    return _spots[key] = _lastSpot[topic] = spot;
+  }
+
+  /// Where the guide stands on [spot]: at its topic's place, or along its walk between two places.
+  Offset _guideAt(GuideSpot spot, StageGeometry g, FigureManifest man, TextScaler scaler) {
+    final a = _spotFor(spot.from, g, man, scaler).mascot.topLeft;
+    if (spot.settled) return _spotFor(spot.to, g, man, scaler).mascot.topLeft;
+    return guidePath(a, _spotFor(spot.to, g, man, scaler).mascot.topLeft, spot.t);
   }
 
   Widget _stage(FigureManifest man, StageGeometry g) {
     final st = _stageState();
     final f = _frame ?? DirectorFrame(shot: Shot.overview, camera: g.wide);
     final cam = _introDone ? f.camera : g.wide;
-    final pop = _introDone ? _popOut(st, f, g) : null;
+    final pop = _introDone ? _composer!.popOut(st, f) : null;
     final km = _dataKm(st).round();
     final t = st.tMs;
+    final scaler = MediaQuery.textScalerOf(context);
     final videoOpacity = _revealing ? 1 - ((t - (Acts.revealEnd - 150)) / 150).clamp(0.0, 1.0) : 0.0;
     final reveal = _revealing && videoOpacity > 0;
     final videoRect = man.revealSize == null
@@ -800,7 +810,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       return g.wideToScreen(p, cam);
     }
 
-    final inFocus = _introDone && f.focus != null;
+    final focus = _introDone ? f.focus : null;
     final glyphs = <String, (Offset, double)>{
       for (final c in WelcomeDemo.components)
         c.anchor: (
@@ -809,17 +819,58 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
           st.glyph(c.anchor) * (c.anchor == f.labelKey ? 1 : 1 - (_introDone ? f.dim : 0)),
         ),
     };
-    final labelKey = _introDone ? f.labelKey : null;
-    final spec = labelKey == null ? null : _specs[labelKey];
-    final labelPoint =
-        spec == null || labelKey == null ? null : _labelPoint(spec, WelcomeDemo.byAnchor(labelKey), km, g);
-    final label = labelKey == null ? 0.0 : f.label;
     final layers = pop == null ? const <FigureLayer>[] : [for (final id in popLayers[f.popKey]!) man.layer(id)];
 
+    // the guide: hops in once the reveal clip has handed over to the layers
+    final mascot = _mascot;
+    final guideOn = mascot != null && _assets != null && (!_revealing || t >= Acts.revealEnd);
+    Widget? guide;
+    var leader = const <Offset>[];
+    var leaderOpacity = 0.0;
+    GuideLine? spoken;
+    if (guideOn) {
+      final topic = _introDone ? f.guide : GuideTopic.wide;
+      final start = _introDone ? f.guideStart : const GuideSpot(GuideTopic.wide);
+      final move = _introDone ? f.guideMove : 1.0;
+      final target = _spotFor(topic, g, man, scaler);
+      final from = _guideAt(start, g, man, scaler);
+      final at = guidePath(from, target.mascot.topLeft, move);
+      final body = at & target.mascot.size;
+      final bt = _introDone ? f.balloonTopic : null;
+      final spot = bt == null ? null : _spotFor(bt, g, man, scaler);
+      final line = bt == null ? null : Guide.line(bt, _guideKm);
+      spoken = line;
+      final b = spot?.balloon;
+      final part = bt?.part;
+      if (spot != null && b != null && part != null && f.balloon > 0.01) {
+        final grown = _reducedMotion
+            ? b
+            : GuideBalloon.grown(b, f.balloonGrow, balloonLeft: spot.balloonLeft, faceY: spot.face.dy);
+        leader = routeLeader(glyphs[part]!.$1, grown);
+        leaderOpacity = f.balloon;
+      }
+      final look = topic.part == null ? 0.0 : (glyphs[topic.part]!.$1.dx - body.center.dx).sign;
+      guide = GuideLayer(
+        assets: mascot,
+        mascot: body,
+        mood: Guide.mood(topic, _guideKm),
+        look: look,
+        line: line,
+        balloonRect: b,
+        balloonLeft: spot?.balloonLeft ?? true,
+        balloon: f.balloon,
+        balloonGrow: f.balloonGrow,
+        settled: !_introDone || f.guideSettled,
+        reducedMotion: _reducedMotion,
+        onTap: _tapGuide,
+      );
+    }
+
     return Stack(fit: StackFit.expand, children: [
-      // stage: one camera transform over the layers and the component that came out
+      // stage: one camera transform over the layers and the component that came out; in focus the
+      // figure reads out what the guide says
       Semantics(
-        label: figureSummary(km),
+        label: focus != null && spoken != null ? spoken.text : figureSummary(km),
         image: true,
         child: Transform(
           transform: g.matrix(cam),
@@ -853,60 +904,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
           rect: videoRect,
           opacity: videoOpacity,
         ),
-      // in focus the zoomed stage dissolves into the studio colour under the wordmark and above the bar
-      if (_introDone && f.dim > 0)
-        IgnorePointer(
-          child: CustomPaint(painter: _HeroFadePainter(band: _wordmarkBand, strength: f.dim)),
-        ),
-      // reduced motion: shots change through the studio colour
-      if (_introDone && f.cut > 0) ColoredBox(color: studioColor.withValues(alpha: f.cut.clamp(0.0, 1.0))),
-      // status glyphs and the focused label's leader
+      // status glyphs and the leader from the glyph in focus to the guide's balloon
       IgnorePointer(
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: FigureMarksPainter(
-              glyphs: glyphs,
-              km: km,
-              leader: labelKey == null || labelPoint == null ? null : (glyphs[labelKey]!.$1, labelPoint),
-              leaderOpacity: label,
-            ),
+            painter: FigureMarksPainter(glyphs: glyphs, km: km, leader: leader, leaderOpacity: leaderOpacity),
           ),
         ),
       ),
-      if (labelKey != null && labelPoint != null && label > 0.01)
-        _label(WelcomeDemo.byAnchor(labelKey), km, labelPoint, spec!.labelOnLeft && !spec.labelInBand, label),
-      // taps: a glyph, the component that came out or its label focuses it; elsewhere back to the wide shot
+      // taps: a glyph or the component that came out focuses it; elsewhere back to the wide shot
       GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTapUp: (d) => _onStageTap(d.localPosition, glyphs, pop, layers, st, g, cam, labelPoint, inFocus),
+        onTapUp: (d) => _onStageTap(d.localPosition, glyphs, pop, layers, st, g, cam, focus != null),
       ),
+      if (guide != null) ExcludeSemantics(child: guide),
+      // reduced motion: shots change through the studio colour
+      if (_introDone && f.cut > 0) ColoredBox(color: studioColor.withValues(alpha: f.cut.clamp(0.0, 1.0))),
     ]);
   }
 
-  /// Outer end of the leader: from the spec, or (band labels) just left of a label right-aligned in the
-  /// wordmark row.
-  Offset _labelPoint(FocusSpec spec, DemoComponent c, int km, StageGeometry g) {
-    if (!spec.labelInBand) return g.inRoom(spec.label);
-    final size = FocusLabel.measure(c, km, MediaQuery.textScalerOf(context));
-    return Offset(g.hero.width - WelcomeLayout.side - size.width - 8, (_layout?.topInset ?? 0) + 28);
-  }
-
-  Widget _label(DemoComponent c, int km, Offset point, bool onLeft, double opacity) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final size = FocusLabel.measure(c, km, scaler);
-    final lineH = scaler.scale(17) * 22 / 17;
-    final slide = 6 * (1 - opacity);
-    return Positioned(
-      left: onLeft ? point.dx - 8 - size.width : point.dx + 8,
-      top: point.dy - lineH / 2 + slide,
-      child: IgnorePointer(
-        child: FocusLabel(component: c, km: km, opacity: opacity, alignRight: onLeft),
-      ),
-    );
-  }
-
   void _onStageTap(Offset p, Map<String, (Offset, double)> glyphs, PopOut? pop, List<FigureLayer> layers,
-      FigureState st, StageGeometry g, FigureCamera cam, Offset? labelPoint, bool inFocus) {
+      FigureState st, StageGeometry g, FigureCamera cam, bool inFocus) {
     // the component that came out
     if (pop != null && layers.isNotEmpty && _frame?.popKey != null) {
       for (final l in layers) {
@@ -926,8 +944,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
       }
     }
     if (best != null) return _tapComponent(best);
-    // the label
-    if (labelPoint != null && inFocus && (p - labelPoint).distance < 80) return _tapComponent(_frame!.labelKey!);
     if (inFocus) _tapEmpty();
   }
 
@@ -985,7 +1001,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
               constraints: const BoxConstraints(minHeight: 48),
               child: Center(
                 child: ExcludeSemantics(
-                  child: Text(WelcomeCopy.credit, textAlign: TextAlign.center, style: WelcomeCopy.creditStyle),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (final line in WelcomeCopy.creditLines)
+                      Text(line, textAlign: TextAlign.center, style: WelcomeCopy.creditStyle),
+                  ]),
                 ),
               ),
             ),
@@ -996,31 +1015,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
   }
 }
 
-/// Studio-coloured fades at the top (under the status bar and the wordmark) and the bottom of the hero.
-class _HeroFadePainter extends CustomPainter {
-  _HeroFadePainter({required this.band, required this.strength});
+/// Clips to a fixed rectangle (the stage room below the header).
+class _RectClipper extends CustomClipper<Rect> {
+  const _RectClipper(this.rect);
 
-  /// Height of the band kept clear for the status bar and the wordmark.
-  final double band;
-  final double strength;
-
-  static const fade = 28.0;
+  final Rect rect;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final a = strength.clamp(0.0, 1.0);
-    if (a <= 0.01) return;
-    final solid = studioColor.withValues(alpha: a);
-    final clear = studioColor.withValues(alpha: 0);
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, band), Paint()..color = solid);
-    final t = Rect.fromLTWH(0, band, size.width, fade);
-    canvas.drawRect(t, Paint()..shader = ui.Gradient.linear(t.topLeft, t.bottomLeft, [solid, clear]));
-    final b = Rect.fromLTWH(0, size.height - fade, size.width, fade);
-    canvas.drawRect(b, Paint()..shader = ui.Gradient.linear(b.topLeft, b.bottomLeft, [clear, solid]));
-  }
+  Rect getClip(Size size) => rect;
 
   @override
-  bool shouldRepaint(_HeroFadePainter old) => old.strength != strength || old.band != band;
+  bool shouldReclip(_RectClipper old) => old.rect != rect;
 }
 
 class _Wordmark extends StatelessWidget {
@@ -1029,7 +1034,7 @@ class _Wordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      const AppIcon('bike', color: AppColors.text, size: 20),
+      SvgPicture.asset('assets/brand/logo_mark.svg', width: 24, height: 24, semanticsLabel: 'MotorcycleCare logo'),
       const SizedBox(width: 8),
       Text('MotorcycleCare', style: sans(15, FontWeight.w700, AppColors.text)),
     ]);

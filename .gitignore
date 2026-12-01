@@ -64,3 +64,7 @@ design_source/renders/
 
 # Python caches of the render tools (*.pyc is covered under Miscellaneous)
 __pycache__/
+
+test/_tune/out/
+
+test/_tune/

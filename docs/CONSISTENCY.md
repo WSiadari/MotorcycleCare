@@ -19,8 +19,9 @@ class, method, dan tabel database MotorcycleCare.
 
 | Use case | Aktor | Layar | Method / data |
 |---|---|---|---|
-| Register Account | Owner, Mechanic, Admin | `auth/register_screen.dart` | `AppState.register(...)` → `Backend.signUp(...)` → RPC `register_role` |
+| Register Account | Owner, Mechanic, Admin | `auth/register_screen.dart` (langkah 1 peran, langkah 2 akun) | `AppState.register(...)` → `Backend.signUp(...)` → RPC `register_role` |
 | Login | Owner, Mechanic, Admin | `auth/login_screen.dart` | `AppState.login(email, password)` → `Backend.signIn` |
+| Reset Password «extend» Login (forgot password) | Owner, Mechanic, Admin (melalui Login) | `auth/forgot_password_screen.dart` (dari tautan *Forgot password?* di Login) | `requestPasswordReset(email)`, `verifyResetCode(email, code)`, `updatePassword(newPassword)` → `Backend.*` → Supabase Auth `resetPasswordForEmail`, `verifyOTP(type: recovery)`, `updateUser`, `signOut` |
 | Manage Motorcycles | Owner | `owner/motorcycles_screen.dart`, `owner/add_motorcycle_screen.dart` | `myMotorcycles`, `selectMotorcycle`, `addMotorcycle` |
 | Update Odometer | Owner | `owner/update_odometer_screen.dart` | `updateOdometer(m, valueKm)`, `confirmOdometer(m)` |
 | View Odometer History | Owner | `owner/odometer_history_screen.dart` | `readingsFor(m)`, `firstReadingOf(m)` |
@@ -70,8 +71,8 @@ class, method, dan tabel database MotorcycleCare.
 | ActivityLog | models.dart | `activity_logs` | |
 | SystemReport «result» | models.dart | — | `build(users, catalog, rules, now)`, `toCsv()` |
 | ServiceDraft «form state» | models.dart | — | isian form servis mekanik |
-| AppState «controller» | `lib/state/app_state.dart` | — | method mechanic dan admin ada di extension `MechanicState` / `AdminState` |
-| Backend «interface», MockBackend, SupabaseBackend | `lib/data/` | — | |
+| AppState «controller» | `lib/state/app_state.dart` | — | method mechanic dan admin ada di extension `MechanicState` / `AdminState`; reset password: `requestPasswordReset`, `verifyResetCode`, `updatePassword` |
+| Backend «interface», MockBackend, SupabaseBackend | `lib/data/` | — | reset password: `requestPasswordReset(email)`, `verifyResetCode(email, code)`, `updatePassword(newPassword)` |
 | ReminderNotifier «interface», LocalReminderNotifier, SilentReminderNotifier | `lib/services/` | — | |
 
 ## 4. Activity Diagram – Motorcycle Owner
@@ -79,7 +80,8 @@ class, method, dan tabel database MotorcycleCare.
 | Langkah | Layar / method |
 |---|---|
 | Open MotorcycleCare → Already have an account? | `WelcomeScreen` |
-| Register Account → Registration valid? → Create User Account / Show Registration Error | `RegisterScreen._submit` → `AppState.register` |
+| Register Account → Registration valid? → Create User Account / Show Registration Error | `RegisterScreen` (langkah 1 peran, langkah 2 akun) → `_submit` → `AppState.register` |
+| Forgot password? → Enter Email → Receive Code → Enter Code → Code valid? → Set New Password → Log In | `LoginScreen` (*Forgot password?*) → `ForgotPasswordScreen` → `requestPasswordReset`, `verifyResetCode`, `updatePassword` |
 | Log In → Login successful? → Show Login Error | `LoginScreen._submit` → `AppState.login` |
 | Manage Motorcycles → Motorcycle already registered? → Select / Add → Motorcycle valid? → Save | `MotorcyclesScreen`, `AddMotorcycleScreen` → `validatePlate`, `addMotorcycle` |
 | Motorcycle Dashboard → Open profile & settings? → Edit Name / Phone & Maintenance Reminders → Save | `DashboardScreen` → `OwnerProfileScreen` → `updateMyProfile` |
@@ -97,6 +99,7 @@ class, method, dan tabel database MotorcycleCare.
 | Langkah | Layar / method |
 |---|---|
 | Open → account? → Register / Log In (sama dengan owner, ditambah nama bengkel) | `RegisterScreen` (role Mechanic + workshop) |
+| Forgot password? → Enter Email → Receive Code → Enter Code → Code valid? → Set New Password → Log In | `ForgotPasswordScreen` (sama dengan owner) |
 | Mechanic Dashboard → Open a job from Today's Jobs? → Select Job | `MechanicShell._HomeTab`, `_JobsTab` |
 | Search Motorcycle → Motorcycle Found? | `SearchTab._search` → `findByPlate` |
 | Motorcycle Not Found → Register it for the customer? → Add Motorcycle for Customer / No (Search Again) | `NotFoundScreen` → `AddMotorcycleScreen` → `MotorcycleAddedScreen` |
@@ -111,7 +114,8 @@ class, method, dan tabel database MotorcycleCare.
 
 | Langkah | Layar / method |
 |---|---|
-| Register Admin Account → Registration valid? (staff code) | `RegisterScreen` → `register(…, staffCode)` → `private.register_role` |
+| Register Admin Account → Registration valid? (staff code) | `RegisterScreen` (tautan *Register as admin*) → `register(…, staffCode)` → `private.register_role` |
+| Forgot password? → Enter Email → Receive Code → Enter Code → Code valid? → Set New Password → Log In | `ForgotPasswordScreen` (sama dengan owner) |
 | Admin Dashboard → View Recent Changes & Notifications | `AdminShell._HomeTab`, `showAdminNotifications` → `activity` |
 | Choose Module → [Users] / [Motorcycle Catalog] / [Maintenance Rules] → View → Add / Edit / Delete → Save Changes | `_UsersTab`/`UserFormScreen`, `_CatalogTab`/`ModelFormScreen`, `_RulesTab`/`RuleFormScreen` |
 | [Reports] → View System Report → Share report as CSV? → Share Report (CSV) | `ReportsScreen` → `loadSystemReport()` → `SystemReport.toCsv()` → share_plus |
@@ -132,6 +136,7 @@ Lifeline: aktor, `:Screen (Flutter UI)`, `:AppState «controller»`, `:Motorcycl
 | 6. Admin Management | `addUser`/`saveUser`/`deleteUser` (Edge Functions, RPC `admin_update_user`), `saveModel`/`saveCatalogModel`, `saveRule`, `loadSystemReport()` → `SystemReport.build(...)` → `toCsv()`, `addActivityLog(log)` |
 | 7. Reminder Notification | `syncReminders(m)`: `statusesFor(m)` → loop `Reminder.fromStatus(m, s, now)` → `sameKey(other)` → `addReminders(reminders)` → alt `notificationEnabled` → `ReminderNotifier.show(reminder, title)`; `markReminderRead(r)` → `markReminderRead(reminderId, readAt)` |
 | 8. Mechanic History | `findByPlate(plateNumber)` → alt not found / found → `recordsFor(m)` · `statusesFor(m)` · `ownerOf(m)` → opt `receiptUrl(receipt)` |
+| 9. Reset Password | `requestPasswordReset(email)` → `auth.resetPasswordForEmail(email)` (jawaban sama untuk email apa pun) → `verifyResetCode(email, code)` → `auth.verifyOTP(email, token, type: recovery)` → alt kode salah / benar → `updatePassword(newPassword)` → `auth.updateUser(password)` · `auth.signOut()` → Log In dengan email terisi |
 
 ## 8. ERD dan schema.sql
 
@@ -165,7 +170,7 @@ D12 Workshops.
 
 | Proses Level 1 | Kode | Store |
 |---|---|---|
-| 1.0 Register / Login Account (1.1 Validate Registration Data, 1.2 Create User Account, 1.3 Verify Login Credentials, 1.4 Send Account Confirmation, 1.5 Update Profile & Notification Settings) | `register`, `login`, `restoreSession`, `updateMyProfile`; `Backend.signUp/signIn/updateProfile`; RPC `register_role`, `update_my_profile` | D1, D11, D12 |
+| 1.0 Register / Login Account (1.1 Validate Registration Data, 1.2 Create User Account, 1.3 Verify Login Credentials, 1.4 Send Account Confirmation, 1.5 Update Profile & Notification Settings, 1.6 Reset Password) | `register`, `login`, `restoreSession`, `updateMyProfile`, `requestPasswordReset`, `verifyResetCode`, `updatePassword`; `Backend.signUp/signIn/updateProfile/requestPasswordReset/verifyResetCode/updatePassword`; RPC `register_role`, `update_my_profile` | D1, D11, D12 |
 | 2.0 Manage Motorcycles (2.1 Validate, 2.2 Save, 2.3 Provide Information, 2.4 Search by Plate) | `validatePlate`, `addMotorcycle`, `findByPlate`, `Backend.addMotorcycle`, `loadOwners` | D1, D2, D3, D7 |
 | 3.0 Update Odometer (3.1 Validate, 3.2 Save, 3.3 Send Update, 3.4 Provide History) | `OdometerReading.validate`, `updateOdometer`, `confirmOdometer`, `readingsFor`, `Backend.addOdometerReading` | D2, D7 |
 | 4.0 Manage Maintenance Schedule & Status (4.1–4.3 status, 4.4 Generate Reminder, 4.5 Reminders & Mark as Read) | `statusesFor`, `ComponentStatus.calculate`, `syncReminders`, `ReminderNotifier.show`, `remindersFor`, `markReminderRead` | D1, D2, D4, D5, D6, D7 |
@@ -174,7 +179,8 @@ D12 Workshops.
 | 7.0 Administer System Data (7.1 Users, 7.2 Catalog, 7.3 Rules, 7.4 Generate System Report, 7.5 Recent Changes) | `addUser/saveUser/deleteUser` (Edge Functions dan RPC), `saveModel/deleteModel`, `saveRule/deleteRule`, `loadSystemReport`, `activity`/`addActivityLog` | D1, D3, D4, D11, D12 |
 | 8.0 Manage Service Jobs & Reviews (tanpa halaman Level 2) | `todaysJobs`, `startJob`, `saveJob`, `reviews`, `rating`, `rateMechanic`, `Backend.addReview/loadReviews` | D5, D9, D10 |
 
-DFD Level 0 memiliki 41 alur eksternal. Setiap alur muncul di Level 1 dengan label yang sama pada proses yang
+DFD Level 0 memiliki 47 alur eksternal (41 ditambah dua alur Reset Password untuk setiap aktor: *Password Reset
+(email, code, new password)* dan *Reset Code (email) & Password Updated*). Setiap alur muncul di Level 1 dengan label yang sama pada proses yang
 menanganinya, dan alur proses 1.0–7.0 muncul lagi di halaman Level 2 masing-masing. Entitas dan data store dapat
 digambar lebih dari sekali pada satu halaman agar garis tidak bersilangan.
 
@@ -214,6 +220,21 @@ digambar lebih dari sekali pada satu halaman agar garis tidak bersilangan.
 11. **Proses 8.0** (Manage Service Jobs & Reviews) merupakan proses primitif di Level 1, tanpa halaman Level 2.
 12. **Activity log.** Recent changes pada dashboard Admin diambil dari `activity_logs`, yang berisi perubahan oleh
     admin serta registrasi mechanic dan admin yang dicatat oleh server.
+13. **Reset password (kode 6 digit).** `ForgotPasswordScreen` punya tiga langkah: email, kode, password baru. Jawaban
+    setelah *Send code* selalu sama (*If an account exists for this email, we've sent a 6-digit code.*), sehingga
+    aplikasi tidak memberi tahu email mana yang terdaftar. Di Supabase, kode dikirim lewat template email *Reset
+    Password* yang memuat `{{ .Token }}`, diverifikasi dengan `verifyOTP(type: recovery)` (sesi recovery), lalu
+    `updateUser(password)` dan `signOut()`: pengguna login ulang dengan password baru. Kembali dari langkah password
+    baru, atau menutup layar sebelum password diganti, mengakhiri sesi recovery (`logout`). Di data demo kodenya
+    `123456` untuk akun yang ada; email yang tidak terdaftar mendapat jawaban yang sama, tetapi kodenya ditolak.
+14. **Konfirmasi password pada registrasi.** Activity diagram Owner, Mechanic, Admin dan DFD Level 2 1.0 tidak memiliki
+    langkah *Confirm password* atau *Re-enter password* (form registrasi pada Sequence Diagram juga hanya berisi role,
+    fullName, email, password, workshopName / staffCode). Karena itu `RegisterScreen` tidak memiliki kolom Confirm
+    password; kesalahan ketik dicegah dengan tombol lihat/sembunyikan dan indikator panjang (minimal 8 karakter).
+15. **Penomoran proses Reset Password.** Nomor 1.4 sudah dipakai *Send Account Confirmation*, sehingga Reset Password
+    menjadi proses 1.6 agar nomor proses yang sudah ada tidak berubah.
+16. **Pemeriksaan diagram.** `python tools/diagrams/check_drawio.py --baseline <versi lama>` memeriksa id unik, parent,
+    kedua ujung setiap edge, id lama yang tetap ada, dan bahwa bentuk atau edge baru tidak bertumpuk dengan bentuk lain.
 
 ## 11. Batasan
 
@@ -224,3 +245,7 @@ digambar lebih dari sekali pada satu halaman agar garis tidak bersilangan.
 - Tidak ada push notification ke perangkat owner saat mekanik menyimpan servis. Reminder tetap tersimpan dan tampil
   di aplikasi owner.
 - Scan nomor plat dengan kamera belum tersedia; plat dimasukkan secara manual.
+- Reset password di Supabase membutuhkan template email *Reset Password* yang memuat `{{ .Token }}` (lihat README).
+  Layanan email bawaan Supabase dibatasi beberapa email per jam; untuk pemakaian nyata gunakan SMTP sendiri.
+- Bila aplikasi ditutup paksa setelah kode diverifikasi tetapi sebelum password baru disimpan, sesi recovery Supabase
+  masih aktif dan dipulihkan saat aplikasi dibuka lagi (pengguna sudah membuktikan kepemilikan email lewat kode).

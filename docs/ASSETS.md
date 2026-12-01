@@ -1,4 +1,17 @@
-# Aset Pihak Ketiga
+# Aset
+
+## Logo MotorcycleCare
+
+| | |
+|---|---|
+| Bentuk | Lettermark gauge C + M: huruf C berupa busur gauge dengan segmen oranye (`#E2622B`), huruf M di dalamnya, tinta `#1E1A17` |
+| Asal | Aset milik proyek MotorcycleCare |
+| File sumber | `design_source/brand/`: `logo_mark.svg` (utama), `logo_mark_mono.svg`, `logo_mark_reversed.svg`, `logo_mark_1024.png`, `app_icon.svg`, `app_icon_square.svg`, `app_icon_1024.png`, `logo_presentation.png`, dan `android/` (ikon launcher siap pakai beserta sumber foreground `ic_launcher_foreground.svg`) |
+| Dipakai di | `assets/brand/logo_mark.svg` (salinan identik `logo_mark.svg`): logo 24 dp di header welcome screen. `android/app/src/main/res/`: ikon launcher (`mipmap-*/ic_launcher.png`, `mipmap-*/ic_launcher_foreground.png`, adaptive icon `mipmap-anydpi-v26/ic_launcher.xml`, latar `values/ic_launcher_background.xml` `#1E1A17`), disalin apa adanya dari `design_source/brand/android/` |
+
+File di `design_source/brand/` adalah sumber; perubahan logo dilakukan di sana lalu disalin ulang ke `assets/brand/` dan
+`android/app/src/main/res/`. `ic_launcher_foreground.svg` tidak ikut disalin karena folder `res/` Android tidak menerima
+file SVG.
 
 ## Model 3D motor (welcome screen)
 
@@ -11,8 +24,8 @@
 | File sumber | `design_source/scooter/` (tidak di-commit kecuali `LICENSE.txt`; checksum di `tools/welcome_render/source_checksums.sha256`) |
 | Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen |
 
-Atribusi tampil di bagian bawah welcome screen ("3D model "Motorcycle SZH2I2 Demo" by ChamberSu · CC BY 4.0 · modified"),
-dan teks lisensi lengkap terdaftar di `LicenseRegistry` sehingga muncul di halaman lisensi aplikasi (ketuk baris
+Atribusi tampil di bagian bawah welcome screen dalam dua baris ("3D model "Motorcycle SZH2I2 Demo" by ChamberSu" /
+"CC BY 4.0 · modified"), dan teks lisensi lengkap terdaftar di `LicenseRegistry` sehingga muncul di halaman lisensi aplikasi (ketuk baris
 atribusi).
 
 ### Perubahan yang dilakukan

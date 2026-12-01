@@ -8,7 +8,7 @@ Usage:
 
 Steps:
     1. crop every pass to its alpha bounding box, write WebP (main = 2.0x, 3.0x/ = full resolution)
-    2. write manifest.json (bounding boxes, z-order, exploded transforms, anchors, timings)
+    2. write manifest.json (bounding boxes, coarse silhouettes, z-order, exploded transforms, anchors, timings)
     3. composite QA images with the same 2D transforms the app uses:
        figure_assembled (handoff frame), figure_final (fallback), exploded composite
     4. composite the reveal frames over the studio colour and encode reveal.mp4 + poster
@@ -109,6 +109,54 @@ def clean_full_frame(a, mask):
     alpha[alpha < 4 / 255] = 0  # denoiser residue
     out[..., 3] = alpha * mask
     return out
+
+
+# Coarse silhouettes: the frame is divided into CELL_COLS square cells across; a cell is solid when any of
+# its pixels is more than SOLID_ALPHA opaque (SHADOW_ALPHA for the floor shadow, whose visible part sets
+# where the bike stands above the component bar). The app maps these cells with the layer transforms and
+# the camera to keep the guide mascot and its balloon off the bike.
+CELL_COLS = 120
+SOLID_ALPHA = 0.25
+SHADOW_ALPHA = 0.10
+
+
+def cell_rects(a, bbox_px, frame_w, threshold=SOLID_ALPHA):
+    """Solid cells of a cropped pass (in frame cells), merged into rectangles [c0, r0, c1, r1) : runs per
+    row, joined with identical runs of the rows below."""
+    cell = frame_w / CELL_COLS
+    x0, y0, x1, y1 = bbox_px
+    solid = a[..., 3] > threshold
+    c_lo, c_hi = int(x0 // cell), int(np.ceil(x1 / cell))
+    r_lo, r_hi = int(y0 // cell), int(np.ceil(y1 / cell))
+    grid = np.zeros((r_hi - r_lo, c_hi - c_lo), bool)
+    for r in range(r_lo, r_hi):
+        ya, yb = max(0, round(r * cell) - y0), min(y1 - y0, round((r + 1) * cell) - y0)
+        if yb <= ya:
+            continue
+        row = solid[ya:yb].any(0)
+        for c in range(c_lo, c_hi):
+            xa, xb = max(0, round(c * cell) - x0), min(x1 - x0, round((c + 1) * cell) - x0)
+            if xb > xa and row[xa:xb].any():
+                grid[r - r_lo, c - c_lo] = True
+    rects, open_runs = [], {}
+    for r in range(grid.shape[0] + 1):
+        runs = set()
+        if r < grid.shape[0]:
+            c = 0
+            while c < grid.shape[1]:
+                if grid[r, c]:
+                    s = c
+                    while c < grid.shape[1] and grid[r, c]:
+                        c += 1
+                    runs.add((s, c))
+                else:
+                    c += 1
+        for run in list(open_runs):
+            if run not in runs:
+                rects.append([run[0] + c_lo, open_runs.pop(run) + r_lo, run[1] + c_lo, r + r_lo])
+        for run in runs:
+            open_runs.setdefault(run, r)
+    return sorted(rects, key=lambda q: (q[1], q[0]))
 
 
 def alpha_bbox(a, pad=3):
@@ -228,9 +276,16 @@ def main():
         os.path.join(ROOT, 'design_source', 'renders', 'final')
     with open(os.path.join(BLEND_DIR, 'explode.json'), encoding='utf-8') as f:
         ex = json.load(f)
-    if os.path.isdir(ASSETS):
-        shutil.rmtree(ASSETS)
-    os.makedirs(ASSETS)
+    # the figure's files are rewritten; the guide mascot (mascot_prepare.py) lives in its own folder
+    os.makedirs(ASSETS, exist_ok=True)
+    for entry in os.listdir(ASSETS):
+        path = os.path.join(ASSETS, entry)
+        if entry == 'mascot':
+            continue
+        if os.path.isdir(path):
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
     names = ['beauty', 'base_shadowed', 'base_clean', 'cylinder_head_glow', 'shadow_floor', 'shadow_floor_open']
     names += [f'{g}_{k}' for g in TRACKED + PANELS for k in ('ctx', 'iso')]
     full = {n: load(os.path.join(src, n + '.png')) for n in names}
@@ -265,6 +320,10 @@ def main():
         entries[n] = {'file': n + '.webp', 'bbox': [round(x0 / w, 5), round(y0 / h, 5), round((x1 - x0) / w, 5),
                                                      round((y1 - y0) / h, 5)], 'bbox_px': [x0, y0, x1, y1],
                       'px3x': [x1 - x0, y1 - y0]}
+        if n == 'shadow_floor':
+            entries[n]['cells'] = cell_rects(crops[n], bb, w, SHADOW_ALPHA)
+        elif n not in ('shadow_floor_open', 'cylinder_head_glow'):
+            entries[n]['cells'] = cell_rects(crops[n], bb, w)
     groups = ex['groups']
     layers = []
     for g in TRACKED + PANELS:
@@ -284,7 +343,8 @@ def main():
         'version': 1,
         'pose': ex['pose'],
         'figure': {'frame': [w, h], 'aspect': round(w / h, 4), 'bikeWidthFraction': BIKE_FRAC,
-                   'camera': {'yawDeg': 17, 'elevDeg': 6, 'focalMm': 90}},
+                   'camera': {'yawDeg': 17, 'elevDeg': 6, 'focalMm': 90},
+                   'cells': {'cols': CELL_COLS, 'heightFraction': round(w / CELL_COLS / h, 6)}},
         'reveal': {'video': 'reveal.mp4', 'poster': 'reveal_poster.webp', 'durationMs': REVEAL_MS,
                    'handoffFrame': 'design_source/renders/qa/figure_assembled.webp'},
         'base': {'shadowed': entries['base_shadowed'], 'clean': entries['base_clean']},

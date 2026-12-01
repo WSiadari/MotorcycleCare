@@ -154,6 +154,43 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------------- password reset
+  /// Sends a 6-digit reset code to [email]. Returns an error message, or null. Success says nothing about
+  /// whether the email has an account.
+  Future<String?> requestPasswordReset(String email) async {
+    final invalid = validateEmail(email);
+    if (invalid != null) return invalid;
+    try {
+      await backend.requestPasswordReset(email.trim());
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
+  /// Checks the 6-digit [code] sent to [email]. Returns an error message, or null.
+  Future<String?> verifyResetCode(String email, String code) async {
+    if (!RegExp(r'^\d{6}$').hasMatch(code.trim())) return 'Enter the 6-digit code from the email.';
+    try {
+      await backend.verifyResetCode(email.trim(), code.trim());
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
+  /// Sets the new password after [verifyResetCode]; the account is signed out, so the user logs in again.
+  /// Returns an error message, or null.
+  Future<String?> updatePassword(String newPassword) async {
+    if (newPassword.length < 8) return 'Use at least 8 characters.';
+    try {
+      await backend.updatePassword(newPassword);
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
   Future<void> logout() async {
     try {
       await backend.signOut();

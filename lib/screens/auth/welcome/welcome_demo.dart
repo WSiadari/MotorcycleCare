@@ -1,6 +1,15 @@
 import '../../../data/mock_data.dart';
 import '../../../models/models.dart';
 
+/// How the guide says that a component on track still has km to go.
+enum OnTrackPhrase {
+  /// "Air filter's good for 2,250 km."
+  goodFor,
+
+  /// "Spark plugs are fine, 3,250 km to go."
+  fineToGo,
+}
+
 /// One component annotated on the welcome figure.
 class DemoComponent {
   const DemoComponent({
@@ -11,6 +20,10 @@ class DemoComponent {
     required this.ruleKey,
     required this.lastServiceKm,
     required this.lastServiceDate,
+    required this.noun,
+    required this.plural,
+    required this.service,
+    required this.onTrack,
   });
 
   /// Anchor key in the figure manifest.
@@ -27,6 +40,16 @@ class DemoComponent {
   final String ruleKey;
   final int lastServiceKm;
   final DateTime lastServiceDate;
+
+  /// The part as the guide names it ("Brake pads", "Engine oil").
+  final String noun;
+
+  /// [noun] takes "are" ("Brake pads are") rather than "is" ("Engine oil is").
+  final bool plural;
+
+  /// The service as the guide names it when it comes up ("Engine oil change").
+  final String service;
+  final OnTrackPhrase onTrack;
 }
 
 /// The component whose service comes next.
@@ -56,6 +79,10 @@ class WelcomeDemo {
       ruleKey: 'brake',
       lastServiceKm: 2500,
       lastServiceDate: DateTime(2026, 3, 10),
+      noun: 'Brake pads',
+      plural: true,
+      service: 'Brake pad change',
+      onTrack: OnTrackPhrase.fineToGo,
     ),
     DemoComponent(
       anchor: 'engine_oil',
@@ -65,6 +92,10 @@ class WelcomeDemo {
       ruleKey: 'engine',
       lastServiceKm: 10000,
       lastServiceDate: DateTime(2026, 9, 2),
+      noun: 'Engine oil',
+      plural: false,
+      service: 'Engine oil change',
+      onTrack: OnTrackPhrase.goodFor,
     ),
     DemoComponent(
       anchor: 'air_filter',
@@ -74,6 +105,10 @@ class WelcomeDemo {
       ruleKey: 'air',
       lastServiceKm: 5000,
       lastServiceDate: DateTime(2026, 6, 15),
+      noun: 'Air filter',
+      plural: false,
+      service: 'Air filter change',
+      onTrack: OnTrackPhrase.goodFor,
     ),
     DemoComponent(
       anchor: 'spark_plug',
@@ -83,6 +118,10 @@ class WelcomeDemo {
       ruleKey: 'spark',
       lastServiceKm: 6000,
       lastServiceDate: DateTime(2026, 5, 20),
+      noun: 'Spark plugs',
+      plural: true,
+      service: 'Spark plug change',
+      onTrack: OnTrackPhrase.fineToGo,
     ),
   ]);
 

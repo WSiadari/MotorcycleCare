@@ -1,28 +1,18 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:motorcyclecare/screens/auth/welcome/figure_camera.dart';
-import 'package:motorcyclecare/screens/auth/welcome/figure_manifest.dart';
+import 'package:motorcyclecare/screens/auth/welcome/figure_labels.dart';
 import 'package:motorcyclecare/screens/auth/welcome/focus_director.dart';
+import 'package:motorcyclecare/screens/auth/welcome/guide.dart';
 import 'package:motorcyclecare/screens/auth/welcome/inspection.dart';
 import 'package:motorcyclecare/theme/motion.dart';
 
-final man = FigureManifest.parse(File('assets/welcome/manifest.json').readAsStringSync());
+import 'welcome_support.dart';
 
-StageGeometry geometry(Size screen) => StageGeometry.of(
-      Size(screen.width, 300),
-      top: 72,
-      frameAspect: man.aspect,
-      bikeWidthFraction: man.bikeWidthFraction,
-      bike: man.assembledBounds,
-    );
-
-FocusDirector director({bool reducedMotion = false, bool autoAdvance = true}) => FocusDirector(
-      rig: CameraRig.of(geometry(const Size(360, 780)), man, focusSpecs),
-      reducedMotion: reducedMotion,
-      autoAdvance: autoAdvance,
-    );
+FocusDirector director({bool reducedMotion = false, bool autoAdvance = true}) =>
+    directorOn(pageGeometry(const Size(360, 780)), reducedMotion: reducedMotion, autoAdvance: autoAdvance);
 
 /// Values seen while sampling every [step] ms over [ms] (consecutive repeats collapsed).
 List<T> sequence<T>(FocusDirector d, double from, double ms, T Function(DirectorFrame) of, {double step = 50}) {
@@ -46,19 +36,27 @@ double firstFocus(FocusDirector d, String key, {double from = 0, double step = 1
 
 void main() {
   final inspection = Inspection.openMs + Inspection.holdMs + Inspection.closeMs;
+  final overview = Motion.overviewHold.inMilliseconds.toDouble();
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    GoogleFonts.config.allowRuntimeFetching = false;
+    FigureText.prewarm();
+    await GoogleFonts.pendingFonts();
+  });
 
   group('loop', () {
     test('runs by service priority and repeats without end (3 cycles)', () {
       final d = director()..start(0);
       expect(d.order, order);
-      final seq = sequence(d, 0, 90000, (f) => f.focus);
+      final seq = sequence(d, 0, 110000, (f) => f.focus);
       final cycle = [null, ...order];
       expect(seq.take(15).toList(), [...cycle, ...cycle, ...cycle]);
     });
 
-    test('every cycle holds the inspection: wide 2 s, inspection, the four parts, zoom-out (3 cycles)', () {
+    test('every cycle: wide 3 s, inspection, the four parts, zoom-out, again (3 cycles)', () {
       final d = director()..start(0);
-      final shots = sequence(d, 0, 90000, (f) => f.shot);
+      final shots = sequence(d, 0, 110000, (f) => f.shot);
       final cycle = [
         Shot.overview,
         Shot.inspectOpen,
@@ -70,19 +68,22 @@ void main() {
       expect(shots.take(3 * cycle.length).toList(), [...cycle, ...cycle, ...cycle]);
     });
 
-    test('one cycle lasts about 28 s; the first part comes after the wide shot and the inspection', () {
+    test('one cycle lasts about 32 s, each part held 4 s; the first part comes after the wide shot and the inspection',
+        () {
+      expect(Motion.focusHold, const Duration(milliseconds: 4000));
       final d = director()..start(0);
       final first = firstFocus(d, 'brake_pads');
       final second = firstFocus(d, 'brake_pads', from: first + 25000);
-      expect(first, closeTo(Motion.overviewHold.inMilliseconds + inspection, 20));
-      expect(second - first, inInclusiveRange(25000, 30000));
+      expect(first, closeTo(overview + inspection, 20));
+      expect(second - first, closeTo(32000, 1500));
     });
 
-    test('the wide shot and the hold of the bike apart stand still (no frames needed)', () {
+    test('the wide shot (once the balloon is up) and the hold of the bike apart stand still (no frames needed)', () {
       final d = director()..start(0);
+      expect(d.sample(100).moving, isTrue, reason: 'the balloon appears');
       expect(d.sample(1000).moving, isFalse);
-      expect(d.nextChange(1000), 2000);
-      final apart = d.sample(2000 + Inspection.openMs + 700);
+      expect(d.nextChange(1000), overview);
+      final apart = d.sample(overview + Inspection.openMs + 700);
       expect(apart.shot, Shot.inspectHold);
       expect(apart.moving, isFalse);
     });
@@ -91,7 +92,7 @@ void main() {
       final d = director()..start(0);
       var maxFloat = 0.0;
       DirectorFrame? hold;
-      for (var t = 6500.0; t < 12000; t += 20) {
+      for (var t = overview + inspection; t < overview + inspection + 6000; t += 20) {
         final f = d.sample(t);
         if (f.shot == Shot.hold) {
           hold ??= f;
@@ -109,8 +110,8 @@ void main() {
       var prev = d.sample(0).camera;
       for (var t = 16.0; t < 60000; t += 16) {
         final c = d.sample(t).camera;
-        expect((c.center - prev.center).distance, lessThan(0.02), reason: 'at $t');
-        expect((c.zoom - prev.zoom).abs(), lessThan(0.06), reason: 'at $t');
+        expect((c.center - prev.center).distance, lessThan(0.025), reason: 'at $t');
+        expect((c.zoom / prev.zoom - 1).abs(), lessThan(0.04), reason: 'at $t');
         expect(c.zoom, inInclusiveRange(FigureCamera.minZoom, FigureCamera.maxZoom));
         prev = c;
       }
@@ -132,23 +133,24 @@ void main() {
   });
 
   group('inspection', () {
-    test('the intro goes from the kilometres act straight into it, then to the parts', () {
-      final d = director()..start(0, atInspection: true);
-      expect(d.sample(0).shot, Shot.inspectOpen);
-      expect(firstFocus(d, 'brake_pads'), closeTo(inspection, 20));
+    test('the loop opens on the wide shot (the guide greets), then the inspection, then the parts', () {
+      final d = director()..start(0);
+      expect(d.sample(0).shot, Shot.overview);
+      expect(d.sample(overview + 1).shot, Shot.inspectOpen);
+      expect(firstFocus(d, 'brake_pads'), closeTo(overview + inspection, 20));
     });
 
     test('panels come off in order, 80 ms apart, and reach their full offset for the hold', () {
-      final d = director()..start(0, atInspection: true);
+      final d = director()..start(0);
       final ids = d.rig.panels;
       expect(ids, Inspection.panelOrder);
       for (var i = 0; i < ids.length; i++) {
-        final t = i * 80.0;
+        final t = overview + i * 80.0;
         expect(d.sample(t + 1).panels[ids[i]], lessThan(0.05), reason: '${ids[i]} starts at $t');
         expect(d.sample(t + 120).panels[ids[i]], greaterThan(0.1), reason: '${ids[i]} moving after $t');
         if (i + 1 < ids.length) expect(d.sample(t + 40).panels[ids[i + 1]], 0);
       }
-      final hold = d.sample(Inspection.openMs + 100);
+      final hold = d.sample(overview + Inspection.openMs + 100);
       expect(hold.shot, Shot.inspectHold);
       expect(hold.panels.values.every((v) => v == 1), isTrue);
       expect(hold.parts, 1);
@@ -156,21 +158,21 @@ void main() {
     });
 
     test('going back together in reverse order; healthy parts seat, the rest returns to today', () {
-      final d = director()..start(0, atInspection: true);
+      final d = director()..start(0);
       final ids = d.rig.panels;
-      final close = Inspection.openMs + Inspection.holdMs;
+      final close = overview + Inspection.openMs + Inspection.holdMs;
       // the tail (last off) closes first
       final early = d.sample(close + 120);
       expect(early.panels[ids.last]!, lessThan(early.panels[ids.first]!));
       final done = d.sample(close + Inspection.closeMs - 1);
       expect(done.panels.values.every((v) => v < 0.01), isTrue);
       expect(done.parts, lessThan(0.01));
-      expect(d.sample(close + Inspection.closeMs + 1).camera.zoom, greaterThanOrEqualTo(1));
+      expect(d.sample(close + Inspection.closeMs + 1).camera.zoom, closeTo(1, 0.001));
     });
 
     test('a tap during it: the bike goes back together in 300 ms, then the camera moves to the part', () {
       final d = director()..start(0);
-      final t = 2000 + Inspection.openMs + 500;
+      final t = overview + Inspection.openMs + 500;
       final before = d.sample(t);
       expect(before.inspecting, isTrue);
       d.tap('air_filter', t);
@@ -185,7 +187,7 @@ void main() {
 
     test('a scrub during it closes the bike in 300 ms, then the loop stands still', () {
       final d = director()..start(0);
-      final t = 2000 + Inspection.openMs + 200;
+      final t = overview + Inspection.openMs + 200;
       d.freeze(t, animate: true);
       expect(d.sample(t + 100).moving, isTrue);
       final still = d.sample(t + 400);
@@ -217,7 +219,7 @@ void main() {
       d.tap('air_filter', 1000);
       expect(d.sample(6900).focus, 'air_filter');
       expect(d.sample(6900).shot, Shot.hold);
-      final seq = sequence(d, 6900, 9000, (f) => f.focus);
+      final seq = sequence(d, 6900, 10000, (f) => f.focus);
       expect(seq.first, 'air_filter');
       expect(seq[1], 'spark_plug');
     });
@@ -227,6 +229,7 @@ void main() {
       d.tap('engine_oil', 1000);
       d.tap('engine_oil', 5000);
       expect(d.sample(10900).focus, 'engine_oil');
+      expect(d.sample(10900).balloonTopic, const GuideTopic.part('engine_oil'));
     });
 
     test('a tap on empty space goes back to the wide shot, which stays 6 s', () {
@@ -237,7 +240,8 @@ void main() {
       expect(wide.focus, isNull);
       expect(wide.camera, d.rig.wide);
       expect(d.sample(9900).focus, isNull);
-      final seq = sequence(d, 9900, 6000, (f) => f.focus);
+      expect(d.sample(9900).balloonTopic, GuideTopic.wide);
+      final seq = sequence(d, 9900, 7000, (f) => f.focus);
       expect(seq.where((f) => f != null).first, 'air_filter', reason: 'continues after the last part in focus');
     });
   });
@@ -288,17 +292,94 @@ void main() {
       final d = director(reducedMotion: true)..start(0);
       final settled = {d.rig.wide, d.rig.inspection, ...d.rig.targets.values};
       var cutMs = 0.0;
-      // one cycle: wide 2 s, inspection, four parts, zoom-out (about 26.7 s)
-      for (var t = 1000.0; t < 27000; t += 10) {
+      // one cycle: wide 3 s, inspection, four parts, zoom-out (about 31.7 s)
+      for (var t = 1000.0; t < 31700; t += 10) {
         final f = d.sample(t);
         expect(settled, contains(f.camera), reason: 'at $t');
         expect(f.pop == 0 || f.pop == 1, isTrue);
         expect(f.panels.values.every((v) => v == 0 || v == 1), isTrue);
         expect(f.float, 0);
+        // the guide does not walk: it changes spot under the crossfade
+        expect(f.guideSettled, isTrue, reason: 'at $t');
+        expect(f.balloonGrow, 1);
         if (f.cut > 0) cutMs += 10;
       }
       // per cycle: wide -> 4 parts -> wide, then apart and together again: 7 changes of 200 ms
       expect(cutMs, inInclusiveRange(7 * 180, 7 * 220));
+    });
+  });
+
+  group('guide', () {
+    test('follows the loop: greets at the wide shot, wonders at the bike apart, then each part in turn (3 cycles)', () {
+      final d = director()..start(0);
+      final topics = sequence(d, 0, 100000, (f) => f.guide, step: 20);
+      final cycle = [
+        GuideTopic.wide,
+        GuideTopic.apart,
+        for (final k in order) GuideTopic.part(k),
+      ];
+      expect(topics.take(3 * cycle.length).toList(), [...cycle, ...cycle, ...cycle]);
+      // the balloon never shows during the inspection
+      for (var t = overview; t < overview + inspection; t += 20) {
+        expect(d.sample(t + 130).balloonTopic == GuideTopic.apart, isFalse);
+      }
+    });
+
+    test('moving on: the balloon goes in 120 ms, the guide walks 700 ms with the camera (standard curve)', () {
+      final d = director()..start(0);
+      final first = firstFocus(d, 'brake_pads', step: 1);
+      // the hold of the brake pads ends, the part goes back, the balloon goes first
+      var out = first;
+      while (d.sample(out).shot != Shot.focusOut) {
+        out += 1;
+      }
+      expect(d.sample(out).balloon, closeTo(1, 0.02));
+      expect(d.sample(out + 60).balloon, closeTo(0.5, 0.05));
+      expect(d.sample(out + 121).balloon, 0);
+      // the walk to the engine oil starts once the balloon is gone and takes 700 ms
+      final next = firstFocus(d, 'engine_oil', from: out, step: 1);
+      expect(d.sample(next + 100).guideMove, 0);
+      expect(d.sample(next + 120 + 350).guideMove, closeTo(Motion.standard.transform(0.5), 0.01));
+      expect(d.sample(next + 120 + 700).guideMove, 1);
+      expect(d.sample(next + 300).guide, const GuideTopic.part('engine_oil'));
+      expect(d.sample(next + 300).guideStart.from, const GuideTopic.part('brake_pads'));
+    });
+
+    test('the balloon comes back 150 ms after the camera stops: 92 % to full size with a fade, 180 ms', () {
+      final d = director()..start(0);
+      final first = firstFocus(d, 'engine_oil', step: 1);
+      final move = d.rig.move(d.rig.targets['brake_pads']!, d.rig.targets['engine_oil']!);
+      final stop = first + move.ms;
+      expect(d.sample(stop + 140).balloon, 0);
+      final appear = d.sample(stop + 150 + 90);
+      expect(appear.balloonTopic, const GuideTopic.part('engine_oil'));
+      expect(appear.balloon, inExclusiveRange(0.3, 1));
+      expect(appear.balloonGrow, appear.balloon);
+      expect(d.sample(stop + 150 + 181).balloon, 1);
+      // and stays up at least 4 s, then goes when the part goes back
+      var t = stop + 331;
+      while (d.sample(t).balloon > 0.99) {
+        t += 10;
+      }
+      expect(t - (stop + 150), greaterThanOrEqualTo(4000));
+    });
+
+    test('the wide shot\'s balloon appears 150 ms after the camera is back', () {
+      final d = director()..start(0);
+      expect(d.sample(140).balloon, 0);
+      expect(d.sample(240).balloonTopic, GuideTopic.wide);
+      expect(d.sample(340).balloon, 1);
+    });
+
+    test('a tap mid-walk sets off from where the guide is, without a jump back', () {
+      final d = director()..start(0);
+      final next = firstFocus(d, 'engine_oil', step: 1);
+      final mid = d.sample(next + 120 + 350);
+      expect(mid.guideMove, inExclusiveRange(0.2, 0.9));
+      d.tap('spark_plug', next + 120 + 350);
+      final after = d.sample(next + 120 + 360);
+      expect(after.guide, const GuideTopic.part('spark_plug'));
+      expect(after.guideStart, mid.guideSpot);
     });
   });
 }

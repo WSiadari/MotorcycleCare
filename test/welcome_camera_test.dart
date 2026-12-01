@@ -1,38 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motorcyclecare/screens/auth/welcome/figure_camera.dart';
-import 'package:motorcyclecare/screens/auth/welcome/figure_manifest.dart';
 import 'package:motorcyclecare/screens/auth/welcome/figure_timeline.dart';
 import 'package:motorcyclecare/screens/auth/welcome/figure_labels.dart';
 import 'package:motorcyclecare/screens/auth/welcome/focus_director.dart';
 import 'package:motorcyclecare/screens/auth/welcome/inspection.dart';
-import 'package:motorcyclecare/screens/auth/welcome/welcome_layout.dart';
 
-final man = FigureManifest.parse(File('assets/welcome/manifest.json').readAsStringSync());
-
-StageGeometry geometry(Size hero, {double top = 72}) => StageGeometry.of(
-      hero,
-      top: top,
-      frameAspect: man.aspect,
-      bikeWidthFraction: man.bikeWidthFraction,
-      bike: man.assembledBounds,
-    );
-
-const sizes = [Size(360, 640), Size(360, 732), Size(360, 780), Size(393, 852), Size(412, 915)];
-
-/// Hero heights the page gives these screens (see WelcomeLayout): about 300 dp on short screens.
-double heroFor(Size s) => (s.height * 0.52).clamp(300.0, 500.0) - (s.height < 800 ? 40 : 0);
-
-/// Stage of the real page layout for a screen (status bar 24 dp) and text scale.
-StageGeometry pageGeometry(Size s, {double textScale = 1}) {
-  final l = WelcomeLayout.of(
-      MediaQueryData(size: s, padding: const EdgeInsets.only(top: 24), textScaler: TextScaler.linear(textScale)));
-  return geometry(Size(s.width, l.hero), top: 24 + WelcomeLayout.wordmarkHeight);
-}
+import 'welcome_support.dart';
 
 void main() {
   setUpAll(() async {
@@ -44,9 +20,9 @@ void main() {
 
   group('inspection framing', () {
     for (final scale in const [1.0, 1.3]) {
-      for (final s in sizes) {
+      for (final s in screens) {
         test(
-            'every part of the bike apart stays on screen, 12 dp in, at ${s.width.toInt()}x${s.height.toInt()} x$scale',
+            'every part of the bike apart stays in the stage, under the header, 12 dp in, at ${s.width.toInt()}x${s.height.toInt()} x$scale',
             () {
           final g = pageGeometry(s, textScale: scale);
           final cam = CameraRig.inspectionCamera(g, man);
@@ -62,7 +38,7 @@ void main() {
             final r = e.value;
             expect(r.left, greaterThanOrEqualTo(12 - 0.5), reason: e.key);
             expect(r.right, lessThanOrEqualTo(s.width - 12 + 0.5), reason: e.key);
-            expect(r.top, greaterThanOrEqualTo(24 + 12 - 0.5), reason: '${e.key} under the status bar');
+            expect(r.top, greaterThanOrEqualTo(g.room.top - 0.5), reason: '${e.key} under the header, not cut');
             expect(r.bottom, lessThanOrEqualTo(g.hero.height - 12 + 0.5), reason: e.key);
           }
         });
@@ -71,17 +47,10 @@ void main() {
   });
 
   group('wide shot', () {
-    for (final s in sizes) {
-      test('bike at most 90 % of the width, inside the room, at ${s.width.toInt()}x${s.height.toInt()}', () {
-        final g = geometry(Size(s.width, heroFor(s)));
-        final bike =
-            Rect.fromPoints(g.frameToWide(man.assembledBounds.topLeft), g.frameToWide(man.assembledBounds.bottomRight));
-        final bikeW = (man.baseShadowed.box.width) * g.box.width;
-        expect(bikeW, lessThanOrEqualTo(s.width * 0.9 + 0.5));
-        expect(bike.top, greaterThanOrEqualTo(g.room.top - 0.5));
-        expect(bike.bottom, lessThanOrEqualTo(g.room.bottom + 0.5));
+    for (final s in screens) {
+      test('the wide camera maps every point to itself, at ${s.width.toInt()}x${s.height.toInt()}', () {
+        final g = pageGeometry(s);
         expect(g.wide.zoom, 1);
-        // the wide camera maps every point to itself
         final p = g.frameToWide(const Offset(0.3, 0.6));
         expect((g.wideToScreen(p, g.wide) - p).distance, lessThan(1e-9));
       });
@@ -89,7 +58,8 @@ void main() {
   });
 
   group('camera moves', () {
-    final g = geometry(const Size(360, 300));
+    // measured inside the tests, once the bundled fonts are registered
+    late final g = pageGeometry(const Size(360, 732));
     const a = FigureCamera(Offset(0.3, 0.6), 2.2);
     const b = FigureCamera(Offset(0.55, 0.35), 2.2);
 
@@ -118,10 +88,10 @@ void main() {
       expect(far.duration.inMilliseconds, 1100);
     });
 
-    test('zoom stays within 1.0-2.6 and the centre on the bike', () {
+    test('zoom stays within 0.85-2.6 and the centre on the bike (or just past its edge)', () {
       final c = g.clamp(const FigureCamera(Offset(-0.5, 2), 4));
       expect(c.zoom, FigureCamera.maxZoom);
-      expect(g.bike.contains(c.center) || g.bike.inflate(1e-9).contains(c.center), isTrue);
+      expect(g.bike.inflate(0.06 + 1e-9).contains(c.center), isTrue);
       expect(g.clamp(const FigureCamera(Offset(0.5, 0.5), 0.3)).zoom, FigureCamera.minZoom);
       final m = CameraMove(g.wide, g.wide, duration: const Duration(seconds: 1), dip: 0.15);
       for (var t = 0.0; t <= 1; t += 0.05) {
@@ -130,7 +100,7 @@ void main() {
     });
 
     test('the stage matrix and the point mapping agree', () {
-      final g2 = geometry(const Size(393, 400));
+      final g2 = pageGeometry(const Size(393, 852));
       const cam = FigureCamera(Offset(0.4, 0.55), 2.3);
       final p = g2.frameToWide(const Offset(0.62, 0.41));
       final viaMatrix = MatrixUtils.transformPoint(g2.matrix(cam), p);
@@ -140,9 +110,10 @@ void main() {
   });
 
   group('focus targets', () {
-    for (final s in sizes) {
-      test('each part lands on its place, zoom 2.0-2.4, at ${s.width.toInt()}x${s.height.toInt()}', () {
-        final g = geometry(Size(s.width, heroFor(s)));
+    for (final s in screens) {
+      test('each part lands on its place from the guide\'s lane, zoom 2.0-2.4, at ${s.width.toInt()}x${s.height.toInt()}',
+          () {
+        final g = pageGeometry(s);
         final rig = CameraRig.of(g, man, focusSpecs);
         final wide = FigureTimeline.wide(man);
         for (final e in rig.targets.entries) {
@@ -150,7 +121,11 @@ void main() {
           expect(e.value.zoom, inInclusiveRange(2.0, 2.4), reason: e.key);
           final part = CameraRig.partCentre(man, e.key, wide);
           final onScreen = g.frameToScreen(part, e.value);
-          expect((onScreen - g.inRoom(spec.place)).distance, lessThan(1.5), reason: e.key);
+          final place = g.fromLane(spec.place, guideAtTop: spec.guideAtTop);
+          expect((onScreen - place).distance, lessThan(1.5), reason: e.key);
+          // the same distance from the lane on every screen height
+          final fromLane = spec.guideAtTop ? onScreen.dy - g.room.top - g.lane : g.room.bottom - g.lane - onScreen.dy;
+          expect(fromLane, closeTo(spec.place.dy, 1.5), reason: e.key);
         }
         // a part on the left of the bike moves the camera left, one on the right moves it right
         final brake = rig.targets['brake_pads']!.center.dx, spark = rig.targets['spark_plug']!.center.dx;

@@ -28,4 +28,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/welcome/
+    - assets/welcome/mascot/
+    - assets/brand/
     - assets/fonts/

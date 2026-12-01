@@ -7,6 +7,7 @@ import '../../../theme/motion.dart';
 import 'figure_camera.dart';
 import 'figure_manifest.dart';
 import 'figure_timeline.dart';
+import 'guide.dart';
 import 'inspection.dart';
 import 'welcome_demo.dart';
 
@@ -43,19 +44,24 @@ class CameraRig {
       wide: g.wide,
       targets: {
         for (final c in WelcomeDemo.components)
-          c.anchor: g.focusOn(partCentre(man, c.anchor, wide), specs[c.anchor]!.place, specs[c.anchor]!.zoom),
+          c.anchor: g.focusOn(
+            partCentre(man, c.anchor, wide),
+            g.fromLane(specs[c.anchor]!.place, guideAtTop: specs[c.anchor]!.guideAtTop),
+            specs[c.anchor]!.zoom,
+          ),
       },
       inspection: inspectionCamera(g, man),
       panels: Inspection.panels(man),
     );
   }
 
-  /// Frames the fully apart bike in the room below the wordmark, 12 dp from the screen sides and the hero
-  /// bottom: zoom 1.0 when it fits, less when it does not (not below 0.85).
+  /// Frames the fully apart bike in the room below the guide's lane, 12 dp from the screen sides and the
+  /// hero bottom: zoom 1.0 when it fits, less when it does not (not below 0.85). The guide watches from
+  /// where it stood at the wide shot.
   static FigureCamera inspectionCamera(StageGeometry g, FigureManifest man) {
     final b = Inspection.explodedBounds(man);
     final safe =
-        Rect.fromLTRB(inspectionMargin, g.room.top, g.hero.width - inspectionMargin, g.hero.height - inspectionMargin);
+        Rect.fromLTRB(inspectionMargin, g.room.top + g.lane, g.hero.width - inspectionMargin, g.hero.height - inspectionMargin);
     final w = b.width * g.box.width, h = b.height * g.box.height;
     final z = math.min(1.0, math.min(safe.width / w, safe.height / h)).clamp(FigureCamera.minZoom, 1.0);
     final d = safe.center - g.focal;
@@ -96,8 +102,14 @@ class DirectorFrame {
     this.rest = 0,
     this.panels = const {},
     this.parts = 0,
+    this.guide = GuideTopic.wide,
+    GuideSpot? guideStart,
+    this.guideMove = 1,
+    this.balloonTopic,
+    this.balloon = 0,
+    this.balloonGrow = 1,
     this.moving = false,
-  });
+  }) : guideStart = guideStart ?? const GuideSpot(GuideTopic.wide);
 
   final Shot shot;
   final FigureCamera camera;
@@ -131,16 +143,63 @@ class DirectorFrame {
   /// Inspection: components toward their inspection lift, cylinder head light (0..1).
   final double parts;
 
+  /// The guide mascot: the spot it walks to (the topic it is about), where it set off from, and how far
+  /// it is along its curved path (0..1, eased).
+  final GuideTopic guide;
+  final GuideSpot guideStart;
+  final double guideMove;
+
+  /// Balloon on screen: whose sentence it is, its opacity, and its growth out of the tail (0..1).
+  final GuideTopic? balloonTopic;
+  final double balloon;
+  final double balloonGrow;
+
   /// Something moves: the screen needs frames.
   final bool moving;
 
   /// The inspection act is on (panels or parts out).
   bool get inspecting => parts > 0 || panels.values.any((v) => v > 0);
+
+  /// The guide stands at its spot.
+  bool get guideSettled => guideMove >= 1 || (guideStart.settled && guideStart.to == guide);
+
+  /// Where the guide is now.
+  GuideSpot get guideSpot => guideSettled ? GuideSpot(guide) : GuideSpot(guideStart.nearest, guide, guideMove);
+
+  /// This frame standing still (frozen loop, settled shots).
+  DirectorFrame still() => DirectorFrame(
+        shot: shot,
+        camera: camera,
+        focus: focus,
+        popKey: popKey,
+        pop: pop,
+        labelKey: labelKey,
+        label: label,
+        dim: dim,
+        float: float,
+        cut: cut,
+        rest: rest,
+        panels: panels,
+        parts: parts,
+        guide: guide,
+        guideStart: guideStart,
+        guideMove: guideMove,
+        balloonTopic: balloonTopic,
+        balloon: balloon,
+        balloonGrow: balloonGrow,
+      );
 }
 
 class _Phase {
   _Phase(this.shot, this.start, this.duration,
-      {this.key, required this.from, this.move, this.next, this.popStart = 0, this.until, this.quick = false});
+      {this.key,
+      required this.from,
+      this.move,
+      this.next,
+      this.popStart = 0,
+      this.until,
+      this.quick = false,
+      this.balloonAt});
 
   final Shot shot;
   final double start;
@@ -168,14 +227,18 @@ class _Phase {
   /// Inspection closing at once (a tap or a scrub cut in).
   final bool quick;
 
+  /// Loop time at which the guide's balloon starts to appear (focus-in, and the hold after it).
+  final double? balloonAt;
+
   double get end => start + duration;
 }
 
-/// Automatic tour, repeating without end: wide shot; inspection (the bike comes apart and goes back
-/// together); then for each component, by service priority, the camera moves to it, the component comes
-/// out and grows, holds and goes back; after the last one the camera returns to the wide shot. Taps cut in
-/// at any moment and move smoothly from wherever the stage is; the loop goes on 6 s after the last
-/// interaction.
+/// Automatic tour, repeating without end: wide shot (the guide greets); inspection (the bike comes apart
+/// and goes back together); then for each component, by service priority, the camera moves to it, the
+/// component comes out and grows, holds while the guide explains it, and goes back; after the last one the
+/// camera returns to the wide shot. The guide's balloon goes before the guide walks to its next spot with
+/// the camera, and comes back 150 ms after the camera has stopped. Taps cut in at any moment and move
+/// smoothly from wherever the stage is; the loop goes on 6 s after the last interaction.
 ///
 /// Pure: time is passed in (ms), so the widget drives it with its ticker and timers, and tests with a
 /// fake clock.
@@ -214,7 +277,32 @@ class FocusDirector {
   /// Loop time for wall time [now]; a freeze may lie a little ahead (a quick close plays out first).
   double _tau(double now) => math.min(now, _frozenAt ?? double.infinity) - _shift;
 
-  DirectorFrame get _wideFrame => DirectorFrame(shot: Shot.overview, camera: rig.wide);
+  /// The wide shot, the guide at its spot with its balloon.
+  DirectorFrame get _wideFrame => DirectorFrame(
+        shot: Shot.overview,
+        camera: rig.wide,
+        balloonTopic: GuideTopic.wide,
+        balloon: 1,
+      );
+
+  /// The wide shot before the guide has said anything (the start of the loop).
+  DirectorFrame get _quietWide => DirectorFrame(shot: Shot.overview, camera: rig.wide);
+
+  static double get _outMs => Motion.balloonOut.inMilliseconds.toDouble();
+  static double get _walkMs => Motion.guideMove.inMilliseconds.toDouble();
+  static double get _delayMs => Motion.balloonDelay.inMilliseconds.toDouble();
+  static double get _inMs => Motion.balloonIn.inMilliseconds.toDouble();
+
+  /// The guide has to walk from where [from] leaves it to the spot of [to].
+  static bool _walks(DirectorFrame from, GuideTopic to) => !(from.guideSettled && from.guide == to);
+
+  /// Loop time at which the balloon of a phase starting at [start] appears: 150 ms after the camera has
+  /// stopped ([cameraStop] ms in) and the guide has arrived.
+  static double _balloonAt(double start, DirectorFrame from, GuideTopic to, double cameraStop) {
+    if (from.balloonTopic == to && from.balloon > 0) return start - _inMs; // already up
+    final arrive = _walks(from, to) ? _outMs + _walkMs : 0.0;
+    return start + math.max(cameraStop, arrive) + _delayMs;
+  }
 
   String _after(String key) => order[(order.indexOf(key) + 1) % order.length];
 
@@ -223,15 +311,20 @@ class FocusDirector {
   // ------------------------------------------------------------------ phases
   /// Wide shot. In the loop it leads to the inspection; after an interaction it lasts until [until] and
   /// leads to the component [next].
-  _Phase _overview(double start, {String? next, double? until}) => _Phase(
-        Shot.overview,
-        start,
-        !autoAdvance ? double.infinity : math.max(_overviewMs, (until ?? 0) - start),
-        from: _wideFrame,
-        next: next,
-      );
+  _Phase _overview(double start, {DirectorFrame? from, String? next, double? until}) {
+    final f = from ?? _quietWide;
+    return _Phase(
+      Shot.overview,
+      start,
+      !autoAdvance ? double.infinity : math.max(_overviewMs, (until ?? 0) - start),
+      from: f,
+      next: next,
+      balloonAt: _balloonAt(start, f, GuideTopic.wide, 0),
+    );
+  }
 
-  _Phase _inspectOpen(double start) => _Phase(Shot.inspectOpen, start, Inspection.openMs, from: _wideFrame);
+  _Phase _inspectOpen(double start, DirectorFrame from) =>
+      _Phase(Shot.inspectOpen, start, Inspection.openMs, from: from);
 
   _Phase _inspectHold(double start) => _Phase(Shot.inspectHold, start, Inspection.holdMs, from: _apartFrame);
 
@@ -248,15 +341,21 @@ class FocusDirector {
         from.popKey != null && !samePart && from.pop > 0 ? Motion.popReturn.inMilliseconds * from.pop : 0.0;
     final popStart = samePart ? 0.0 : math.max(Motion.popStartAt * move.ms, oldReturn);
     return _Phase(Shot.focusIn, start, popStart + _popOutMs,
-        key: key, from: from, move: move, popStart: popStart, until: until);
+        key: key,
+        from: from,
+        move: move,
+        popStart: popStart,
+        until: until,
+        balloonAt: _balloonAt(start, from, GuideTopic.part(key), move.ms));
   }
 
-  _Phase _hold(String key, double start, {double? until}) => _Phase(
+  _Phase _hold(String key, double start, {double? until, double? balloonAt}) => _Phase(
         Shot.hold,
         start,
         !autoAdvance ? double.infinity : math.max(_holdMs, (until ?? 0) - start),
         key: key,
         from: _settled(key),
+        balloonAt: balloonAt ?? start - _inMs,
       );
 
   _Phase _focusOut(String key, double start, DirectorFrame from) =>
@@ -275,7 +374,7 @@ class FocusDirector {
         _ => _settled(key),
       };
 
-  /// Settled focus on [key].
+  /// Settled focus on [key], the guide explaining it.
   DirectorFrame _settled(String key) => DirectorFrame(
         shot: Shot.hold,
         camera: rig.targets[key]!,
@@ -286,11 +385,21 @@ class FocusDirector {
         label: 1,
         dim: 1,
         rest: 1,
+        guide: GuideTopic.part(key),
+        guideStart: GuideSpot(GuideTopic.part(key)),
+        balloonTopic: GuideTopic.part(key),
+        balloon: 1,
       );
 
-  /// The bike fully apart.
-  DirectorFrame get _apartFrame =>
-      DirectorFrame(shot: Shot.inspectHold, camera: rig.inspection, panels: _allOpen, parts: 1);
+  /// The bike fully apart; the guide watches without a balloon.
+  DirectorFrame get _apartFrame => DirectorFrame(
+        shot: Shot.inspectHold,
+        camera: rig.inspection,
+        panels: _allOpen,
+        parts: 1,
+        guide: GuideTopic.apart,
+        guideStart: const GuideSpot(GuideTopic.apart),
+      );
 
   /// Phase that follows [p] in the loop.
   _Phase _nextOf(_Phase p) {
@@ -298,16 +407,16 @@ class FocusDirector {
     switch (p.shot) {
       case Shot.overview:
         final n = p.next;
-        return n == null ? _inspectOpen(p.end) : _focusIn(n, p.end, endFrame);
+        return n == null ? _inspectOpen(p.end, endFrame) : _focusIn(n, p.end, endFrame);
       case Shot.inspectOpen:
         return _inspectHold(p.end);
       case Shot.inspectHold:
         return _inspectClose(p.end, endFrame);
       case Shot.inspectClose:
-        if (p.next != null) return _overview(p.end, next: p.next, until: p.until);
+        if (p.next != null) return _overview(p.end, from: endFrame, next: p.next, until: p.until);
         return _focusIn(p.key ?? order.first, p.end, endFrame, until: p.until);
       case Shot.focusIn:
-        return _hold(p.key!, p.end, until: p.until);
+        return _hold(p.key!, p.end, until: p.until, balloonAt: p.balloonAt);
       case Shot.hold:
         return _focusOut(p.key!, p.end, endFrame);
       case Shot.focusOut:
@@ -315,7 +424,7 @@ class FocusDirector {
         if (k == order.last) return _zoomOut(p.end, endFrame);
         return _focusIn(_after(k), p.end, endFrame);
       case Shot.zoomOut:
-        return _overview(p.end, next: p.next, until: p.until);
+        return _overview(p.end, from: endFrame, next: p.next, until: p.until);
     }
   }
 
@@ -338,12 +447,71 @@ class FocusDirector {
         math.exp(math.log(a.zoom) + (math.log(b.zoom) - math.log(a.zoom)) * t),
       );
 
-  DirectorFrame _frameIn(_Phase p, double t) {
-    if (reducedMotion) return _reducedFrame(p, t);
+  DirectorFrame _frameIn(_Phase p, double t) =>
+      reducedMotion ? _reducedFrame(p, t) : _withGuide(p, t, _stageIn(p, t));
+
+  static GuideTopic _topicOf(_Phase p) => switch (p.shot) {
+        Shot.overview || Shot.zoomOut => GuideTopic.wide,
+        Shot.inspectOpen || Shot.inspectHold || Shot.inspectClose => GuideTopic.apart,
+        _ => GuideTopic.part(p.key!),
+      };
+
+  /// The guide for the stage frame [f] at [t] ms into [p]: where it walks, and its balloon.
+  DirectorFrame _withGuide(_Phase p, double t, DirectorFrame f) {
+    final from = p.from;
+    final topic = _topicOf(p);
+    final walks = _walks(from, topic);
+    final start = walks ? from.guideSpot : GuideSpot(topic);
+    final move = walks ? _std((t - _outMs) / _walkMs) : 1.0;
+    // the sentence on screen: the phase's own once it appears, else the one before it, fading out
+    GuideTopic? balloonTopic;
+    var balloon = 0.0, grow = 1.0;
+    var settling = false;
+    final at = p.balloonAt;
+    final tau = p.start + t;
+    final speaks = at != null && !topic.inspection;
+    if (speaks && tau >= at) {
+      final k = _clamp((tau - at) / _inMs);
+      balloonTopic = topic;
+      balloon = Motion.decelerate.transform(k);
+      grow = balloon;
+      settling = k < 1;
+    } else if (from.balloon > 0 && from.balloonTopic != null) {
+      final keep = from.balloonTopic == topic && p.shot != Shot.focusOut;
+      balloonTopic = from.balloonTopic;
+      balloon = keep ? from.balloon : from.balloon * (1 - _clamp(t / _outMs));
+      grow = from.balloonGrow;
+    }
+    return DirectorFrame(
+      shot: f.shot,
+      camera: f.camera,
+      focus: f.focus,
+      popKey: f.popKey,
+      pop: f.pop,
+      labelKey: f.labelKey,
+      label: f.label,
+      dim: f.dim,
+      float: f.float,
+      cut: f.cut,
+      rest: f.rest,
+      panels: f.panels,
+      parts: f.parts,
+      guide: topic,
+      guideStart: start,
+      guideMove: move,
+      balloonTopic: balloon > 0 ? balloonTopic : null,
+      balloon: balloon,
+      balloonGrow: grow,
+      moving: f.moving || (walks && move < 1) || settling || (speaks && tau < at),
+    );
+  }
+
+  /// The stage (camera, parts, panels) at [t] ms into [p].
+  DirectorFrame _stageIn(_Phase p, double t) {
     final f = p.from;
     switch (p.shot) {
       case Shot.overview:
-        return _wideFrame;
+        return _quietWide;
       case Shot.inspectOpen:
         return DirectorFrame(
           shot: Shot.inspectOpen,
@@ -470,7 +638,8 @@ class FocusDirector {
   }
 
   /// Reduced motion: every phase shows its settled shot; a change of shot is a 200 ms crossfade through
-  /// the studio colour (100 ms out, 100 ms in); nothing moves, flies or comes apart in motion.
+  /// the studio colour (100 ms out, 100 ms in); nothing moves, flies or comes apart in motion. The guide
+  /// changes spot under the crossfade and its balloon fades in after it (180 ms).
   DirectorFrame _reducedFrame(_Phase p, double t) {
     final half = Motion.shotCrossfade.inMilliseconds / 2;
     final DirectorFrame target = switch (p.shot) {
@@ -486,7 +655,17 @@ class FocusDirector {
       Shot.inspectClose => before.inspecting,
       _ => false,
     };
-    DirectorFrame still(DirectorFrame s, {double cut = 0, bool moving = false}) => DirectorFrame(
+    // the target's balloon fades in once the crossfade is over (or at once when nothing changes)
+    final speaks = !target.guide.inspection;
+    final fresh = before.balloonTopic != target.guide || before.balloon <= 0;
+    final fadeFrom = changes ? 2 * half : 0.0;
+    final balloon = !speaks
+        ? 0.0
+        : fresh
+            ? _clamp((t - fadeFrom) / _inMs)
+            : 1.0;
+    DirectorFrame still(DirectorFrame s, {double cut = 0, bool moving = false, required double balloon}) =>
+        DirectorFrame(
           shot: p.shot,
           camera: s.camera,
           focus: s.focus,
@@ -499,10 +678,16 @@ class FocusDirector {
           panels: s.inspecting ? _allOpen : const {},
           parts: s.inspecting ? 1 : 0,
           cut: cut,
+          guide: s.guide,
+          guideStart: GuideSpot(s.guide),
+          balloonTopic: balloon > 0 ? s.guide : null,
+          balloon: balloon,
           moving: moving,
         );
-    if (!changes || t >= 2 * half) return still(target);
-    return still(t < half ? before : target, cut: 1 - (t - half).abs() / half, moving: true);
+    final fading = speaks && fresh && t < fadeFrom + _inMs;
+    if (!changes || t >= 2 * half) return still(target, balloon: balloon, moving: fading);
+    if (t < half) return still(before, cut: 1 - (t - half).abs() / half, moving: true, balloon: before.balloon);
+    return still(target, cut: 1 - (t - half).abs() / half, moving: true, balloon: 0);
   }
 
   /// Stage at wall time [now].
@@ -515,21 +700,7 @@ class FocusDirector {
     final fz = _frozenAt;
     if (fz == null || now < fz) return f;
     // frozen: the stage stands still where it is
-    return DirectorFrame(
-      shot: f.shot,
-      camera: f.camera,
-      focus: f.focus,
-      popKey: f.popKey,
-      pop: f.pop,
-      labelKey: f.labelKey,
-      label: f.label,
-      dim: f.dim,
-      float: f.float,
-      cut: f.cut,
-      rest: f.rest,
-      panels: f.panels,
-      parts: f.parts,
-    );
+    return f.still();
   }
 
   /// Wall time at which a still stage starts to change again (null while frozen or for good).
@@ -544,13 +715,13 @@ class FocusDirector {
   }
 
   // ------------------------------------------------------------------ control
-  /// Starts the loop: at the wide shot (returning in the session), or right at the inspection (after the
-  /// intro's kilometres act, so the intro reads reveal, kilometres, inspection, then the components).
-  void start(double now, {bool atInspection = false}) {
+  /// Starts the loop at the wide shot, where the guide greets (after the intro's kilometres act, or right
+  /// away when returning in the session); the inspection follows.
+  void start(double now) {
     _shift = now;
     _frozenAt = null;
     lastFocused = null;
-    _phase = atInspection ? _inspectOpen(0) : _overview(0);
+    _phase = _overview(0);
   }
 
   /// Takes over a frozen loop at [now] without losing where it stood.
@@ -585,12 +756,12 @@ class FocusDirector {
       return;
     }
     if (p.key == key && p.shot == Shot.hold) {
-      _phase = _hold(key, p.start, until: until);
+      _phase = _hold(key, p.start, until: until, balloonAt: p.balloonAt);
       return;
     }
     if (p.key == key && p.shot == Shot.focusIn) {
-      _phase =
-          _Phase(p.shot, p.start, p.duration, key: key, from: p.from, move: p.move, popStart: p.popStart, until: until);
+      _phase = _Phase(p.shot, p.start, p.duration,
+          key: key, from: p.from, move: p.move, popStart: p.popStart, until: until, balloonAt: p.balloonAt);
       return;
     }
     _phase = _focusIn(key, tau, f, until: until);
@@ -639,14 +810,14 @@ class FocusDirector {
     final (p, f) = _at(tau);
     switch (p.shot) {
       case Shot.overview:
-        _phase = p.next == null ? _inspectOpen(tau) : _focusIn(p.next!, tau, f);
+        _phase = p.next == null ? _inspectOpen(tau, f) : _focusIn(p.next!, tau, f);
       case Shot.inspectOpen || Shot.inspectHold || Shot.inspectClose:
         _phase = _inspectClose(tau, f, quick: true);
       case Shot.focusIn || Shot.hold || Shot.focusOut:
         final k = p.key!;
         _phase = k == order.last ? _zoomOut(tau, f) : _focusIn(_after(k), tau, f);
       case Shot.zoomOut:
-        _phase = _overview(tau, next: p.next);
+        _phase = _overview(tau, from: f, next: p.next);
     }
     if (_phase!.shot == Shot.focusIn) lastFocused = _phase!.key;
   }

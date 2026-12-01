@@ -10,6 +10,12 @@ class BackendException implements Exception {
   String toString() => message;
 }
 
+/// Wrong or expired reset code (also for an email without an account, so the two cannot be told apart).
+const resetCodeError = 'That code is wrong or has expired. Check the email and try again.';
+
+/// [Backend.updatePassword] without a verified code (or after it expired).
+const resetSessionError = 'Your reset session has expired. Request a new code.';
+
 /// Data access for the app.
 /// [MockBackend] keeps everything in memory; [SupabaseBackend] talks to the Supabase project.
 abstract class Backend {
@@ -33,6 +39,17 @@ abstract class Backend {
   });
 
   Future<void> signOut();
+
+  /// Sends a 6-digit password reset code to [email]. Completes the same way whether or not an account
+  /// exists for it, so the app never tells which emails are registered.
+  Future<void> requestPasswordReset(String email);
+
+  /// Checks the reset [code] sent to [email]. On success the next [updatePassword] applies to that account.
+  Future<void> verifyResetCode(String email, String code);
+
+  /// Sets the new password of the account whose reset code was verified, then signs out: the user logs in
+  /// again with the new password.
+  Future<void> updatePassword(String newPassword);
 
   /// Personal information, the mechanic's workshop and the owner's notification setting.
   Future<UserAccount> updateProfile({

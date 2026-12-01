@@ -64,12 +64,17 @@ class Inspection {
   static double quick(double t) => 1 - Motion.standard.transform(_clamp(t / quickMs));
 
   /// Everything of the bike when fully apart, in frame coordinates: base, panels at their full offset,
-  /// the components at their inspection lift.
+  /// the components at their inspection lift (their silhouettes, or their image boxes without them).
   static Rect explodedBounds(FigureManifest man) {
-    var r = man.baseShadowed.box;
+    Rect extent(FigureImage img) {
+      if (img.cells.isEmpty) return img.box;
+      return img.cells.reduce((a, b) => a.expandToInclude(b));
+    }
+
+    var r = extent(man.baseShadowed);
     for (final l in man.layers) {
       final lift = l.isPanel ? 1.0 : _layerPart(l.id);
-      r = r.expandToInclude(FigureGeometry.mapRect(l.isolated.box, l.exploded, lift));
+      r = r.expandToInclude(FigureGeometry.mapRect(extent(l.isolated), l.exploded, lift));
     }
     return r;
   }

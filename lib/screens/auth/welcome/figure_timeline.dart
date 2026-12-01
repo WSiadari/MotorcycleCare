@@ -32,10 +32,10 @@ const componentLayers = <String, List<String>>{
   'spark_plug': [],
 };
 
-/// Layers that come out of the bike when the camera focuses on a component (the oil filler cap stands
-/// for the engine oil: the filter fittings behind it read as part of the engine).
+/// Layers that come out of the bike, together, when the camera focuses on a component (for the engine
+/// oil: the oil filter assembly and the filler cap with its dipstick).
 const popLayers = <String, List<String>>{
-  'engine_oil': ['oil_cap'],
+  'engine_oil': ['engine_oil', 'oil_cap'],
   'brake_pads': ['brake_front'],
   'air_filter': ['air_filter'],
   'spark_plug': [],
