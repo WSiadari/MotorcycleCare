@@ -104,4 +104,21 @@ class Motion {
 
   /// Idle time after a user interaction before the loop continues.
   static const loopResumeIdle = Duration(seconds: 6);
+
+  /// Auth pages: the hero band folds to a slim strip while the keyboard is up, and opens again (curve
+  /// [standard]).
+  static const heroFold = Duration(milliseconds: 220);
+
+  /// Auth pages, once per opening: the disc grows in ([medium]), the bike comes in from the right (24 dp,
+  /// with a fade, curve [decelerate]) starting a little later, and the title and the form blocks follow
+  /// 40 ms apart.
+  static const heroArtIn = Duration(milliseconds: 420);
+  static const heroArtDelay = Duration(milliseconds: 80);
+  static const authStagger = Duration(milliseconds: 40);
+
+  /// Auth step changes (Create account, Reset password): the hero crossfades, the form slides 16 dp.
+  static const authStep = Duration(milliseconds: 220);
+
+  /// Auth pages with reduced motion: a plain crossfade.
+  static const authReduced = Duration(milliseconds: 150);
 }

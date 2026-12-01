@@ -22,6 +22,7 @@ class ForgotPasswordScreen extends StatefulWidget {
   final String email;
 
   static const sent = "If an account exists for this email, we've sent a 6-digit code.";
+  static const intro = "Enter the email you log in with. We'll send you a 6-digit code.";
   static const resendAfter = 60;
 
   /// What the guide says.
@@ -230,10 +231,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   List<Widget> _emailStep() => [
-        const AuthStep('Step 1 of 3'),
-        const AuthTitle('Reset your password', "Enter the email you log in with. We'll send you a 6-digit code."),
-        const SizedBox(height: 24),
         if (_error != null) authBanner(_error!, error: true),
+        Text(ForgotPasswordScreen.intro, style: AuthText.body),
+        const SizedBox(height: 16),
         AuthField(
           label: 'Email',
           controller: _email,
@@ -256,17 +256,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   List<Widget> _codeStep(bool demo) {
     final left = _resendLeft;
     return [
-      const AuthStep('Step 2 of 3'),
-      const AuthTitle('Enter the code', ForgotPasswordScreen.sent),
-      const SizedBox(height: 8),
+      Text(ForgotPasswordScreen.sent, style: AuthText.body),
+      const SizedBox(height: 4),
       Row(children: [
         Flexible(
-          child: Text(_email.text.trim(),
-              style: AuthText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(_email.text.trim(), style: AuthText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         AuthLink('Change', onTap: _back),
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       ExcludeSemantics(child: Text('Code', style: AuthText.label)),
       const SizedBox(height: 8),
       CodeBoxes(
@@ -295,9 +293,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   List<Widget> _passwordStep() => [
-        const AuthStep('Step 3 of 3'),
-        const AuthTitle('Set a new password', "You'll use it the next time you log in."),
-        const SizedBox(height: 24),
         AutofillGroup(
           child: AuthField(
             label: 'New password',
@@ -330,18 +325,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       },
       child: AuthScaffold(
         onBack: _step == 1 ? null : _back,
-        guide: AuthGuide(
-          mood: mood,
-          line: line,
-          visor: _passwordFocus.hasFocus,
-          lines: const [
-            ForgotPasswordScreen.reset,
-            ForgotPasswordScreen.checkEmail,
-            ForgotPasswordScreen.newOne,
-            LoginScreen.failed,
-          ],
-        ),
+        hero: AuthHero(switch (_step) {
+          1 => AuthHeroText.forgotEmail,
+          2 => AuthHeroText.forgotCode,
+          _ => AuthHeroText.forgotPassword,
+        }),
         content: [
+          AuthGuide(
+            mood: mood,
+            line: line,
+            visor: _passwordFocus.hasFocus,
+            lines: const [
+              ForgotPasswordScreen.reset,
+              ForgotPasswordScreen.checkEmail,
+              ForgotPasswordScreen.newOne,
+              LoginScreen.failed,
+            ],
+          ),
+          const SizedBox(height: 20),
           AuthSteps(
             step: _step,
             child: Column(
@@ -355,13 +356,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ],
         primary: switch (_step) {
-          1 => AppButton('Send code', height: 52, busy: _busy, onPressed: _send),
-          2 => AppButton('Verify', height: 52, busy: _busy, onPressed: _verify),
-          _ => AppButton('Update password', height: 52, busy: _busy, onPressed: _update),
+          1 => AppButton('Send code', height: 56, busy: _busy, onPressed: _send),
+          2 => AppButton('Verify', height: 56, busy: _busy, onPressed: _verify),
+          _ => AppButton('Update password', height: 56, busy: _busy, onPressed: _update),
         },
         footer: [
-          if (_step == 1)
-            AuthSwitch('Remembered it?', 'Log in', onTap: () => Navigator.of(context).maybePop()),
+          if (_step == 1) AuthSwitch('Remembered it?', 'Log in', onTap: () => Navigator.of(context).maybePop()),
         ],
       ),
     );

@@ -37,6 +37,7 @@ Future<AppState> pumpAuth(
   double textScale = 1,
   bool reducedMotion = false,
   AppState? app,
+  bool settled = true,
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -49,17 +50,21 @@ Future<AppState> pumpAuth(
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(disableAnimations: reducedMotion, textScaler: TextScaler.linear(textScale)),
+        data:
+            MediaQuery.of(context).copyWith(disableAnimations: reducedMotion, textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
       home: const Scaffold(body: SizedBox.expand()),
     ),
   ));
   tester.state<NavigatorState>(find.byType(Navigator)).push(WelcomeRoute(builder: (_) => page));
-  await settle(tester);
+  if (settled) await settle(tester);
   return state;
 }
+
+/// The hero's bike image (also while it is carried between two pages as a Hero).
+final bike = find.byWidgetPredicate(
+    (w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName == AuthHero.bike);
 
 Finder field(String label) => find.byWidgetPredicate((w) => w is AuthField && w.label == label);
 
@@ -71,6 +76,18 @@ AuthGuideState guideState(WidgetTester tester) => tester.state<AuthGuideState>(f
 
 GuideFigure guideFigure(WidgetTester tester) =>
     tester.widget<GuideFigure>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(GuideFigure)));
+
+/// Pumps short frames until no scroll view is moving (a focused field scrolls itself into view, and a
+/// scroll view ignores taps while it moves).
+Future<void> scrollsDone(WidgetTester tester) async {
+  for (var i = 0; i < 40; i++) {
+    final moving = tester
+        .stateList<ScrollableState>(find.byType(Scrollable))
+        .any((s) => s.position.isScrollingNotifier.value);
+    if (!moving) return;
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 /// Taps the main button of the page (the one in the form, or the one kept above the keyboard).
 Future<void> tapPrimary(WidgetTester tester, String label) async {

@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import 'package:motorcyclecare/screens/auth/register_screen.dart';
 import 'package:motorcyclecare/screens/auth/welcome/guide_hero.dart';
 import 'package:motorcyclecare/screens/auth/welcome/mascot.dart';
 import 'package:motorcyclecare/state/app_state.dart';
+import 'package:motorcyclecare/widgets/app_icon.dart';
 import 'package:motorcyclecare/widgets/common.dart';
 
 import 'auth_support.dart';
@@ -41,6 +44,7 @@ void main() {
       expect(find.text('Enter your email.'), findsOneWidget); // words, not colour alone
 
       await tester.enterText(input('Email'), 'rizky@');
+      await scrollsDone(tester); // the field scrolls into view first (taps wait for the scroll)
       await tester.tap(input('Password'));
       await tester.pump();
       expect(fieldError(tester, 'Email'), 'Enter a valid email, e.g. name@email.com.');
@@ -60,10 +64,11 @@ void main() {
       expect(guideState(tester).shownLine, LoginScreen.failed);
     });
 
-    testWidgets('a failed log in scrolls back up to the worried guide and the error', (tester) async {
+    testWidgets('a failed log in scrolls back up to the error', (tester) async {
       await pumpAuth(tester, const LoginScreen(), size: const Size(360, 640));
       await tester.enterText(input('Email'), 'rizky@mail.com');
       await tester.enterText(input('Password'), 'wrong');
+      await settle(tester, rounds: 2);
       final page = find.descendant(of: find.byType(AuthScaffold), matching: find.byType(Scrollable)).first;
       final scroll = tester.state<ScrollableState>(page).position;
       await tester.ensureVisible(find.text('Create account'));
@@ -71,23 +76,34 @@ void main() {
       expect(scroll.pixels, greaterThan(0));
       await tapPrimary(tester, 'Log in');
       final view = tester.getRect(page);
-      expect(tester.getRect(find.byType(AuthGuide)).top, greaterThanOrEqualTo(view.top - 0.5));
-      expect(tester.getRect(find.text('Email or password is incorrect. Please try again.')).bottom,
-          lessThanOrEqualTo(view.bottom));
+      final banner = tester.getRect(find.text('Email or password is incorrect. Please try again.'));
+      expect(banner.top, greaterThanOrEqualTo(view.top - 0.5));
+      expect(banner.bottom, lessThanOrEqualTo(view.bottom));
       expect(guideFigure(tester).mood, MascotMood.worried);
     });
 
-    testWidgets('Forgot password? ends on the margin like the fields; its target stays 48 dp', (tester) async {
+    testWidgets('Forgot password? sits on the Password label row, on the margin; its target is 48 dp', (tester) async {
       await pumpAuth(tester, const LoginScreen());
       final words = tester.getRect(find.text('Forgot password?'));
+      final label = tester.getRect(find.descendant(of: field('Password'), matching: find.text('Password')));
+      expect(words.center.dy, moreOrLessEquals(label.center.dy, epsilon: 1));
       expect(words.right, moreOrLessEquals(tester.getRect(field('Password')).right, epsilon: 0.5));
-      final target = find.ancestor(of: find.text('Forgot password?'), matching: find.byType(TextButton));
-      expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(target).width, greaterThanOrEqualTo(48));
+      final input = tester.getRect(find.descendant(of: field('Password'), matching: find.byType(TextField)));
+      expect(words.bottom, lessThan(input.top), reason: 'above the input, not on a row of its own below it');
+      final target = tester.getSize(find.ancestor(of: find.text('Forgot password?'), matching: find.byType(InkWell)));
+      expect(target.height, greaterThanOrEqualTo(48));
+      expect(target.width, greaterThanOrEqualTo(48));
+      await tester.tap(find.text('Forgot password?'));
+      await settle(tester);
+      expect(find.byType(ForgotPasswordScreen), findsOneWidget);
     });
 
     testWidgets('each role lands on its home', (tester) async {
-      for (final (email, password) in [('rizky@mail.com', 'rizky123'), ('budi@mail.com', 'budi123'), ('dina@mail.com', 'dina123')]) {
+      for (final (email, password) in [
+        ('rizky@mail.com', 'rizky123'),
+        ('budi@mail.com', 'budi123'),
+        ('dina@mail.com', 'dina123')
+      ]) {
         final app = await pumpAuth(tester, const LoginScreen());
         await tester.enterText(input('Email'), email);
         await tester.enterText(input('Password'), password);
@@ -100,7 +116,7 @@ void main() {
       }
     });
 
-    testWidgets('a demo chip fills the form, says so, and does not log in', (tester) async {
+    testWidgets('a demo segment fills the form, says so, and does not log in', (tester) async {
       final app = await pumpAuth(tester, const LoginScreen());
       expect(find.text('Try a demo account'), findsOneWidget);
       await tester.tap(find.text('Mechanic'));
@@ -110,18 +126,53 @@ void main() {
       expect(tester.widget<TextField>(input('Password')).controller!.text, 'budi123');
       expect(app.currentUser, isNull);
       expect(find.byType(LoginScreen), findsOneWidget);
-      expect(guideState(tester).shownLine, 'Demo Mechanic loaded. Tap Log in.');
+      expect(find.text('Mechanic demo loaded.'), findsOneWidget);
       expect(find.textContaining('Demo accounts ·'), findsNothing); // the old long note is gone
     });
 
-    testWidgets('no demo chips with Supabase', (tester) async {
+    testWidgets('the demo panel: guide 64 dp, its status follows the segment, one segment checked', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpAuth(tester, const LoginScreen());
+      final panelGuide = tester.widget<AuthGuide>(find.byType(AuthGuide));
+      expect(panelGuide.size, 64);
+      expect(panelGuide.balloon, isFalse);
+      expect(find.text(LoginScreen.pickRole), findsOneWidget);
+      expect(guideFigure(tester).mood, MascotMood.greet);
+      expect(find.byType(AuthSegments<UserRole>), findsOneWidget);
+      expect(tester.getSize(find.byType(AuthSegments<UserRole>)).height, AuthSegments.height);
+      for (final (role, line) in [
+        ('Owner', 'Owner demo loaded.'),
+        ('Admin', 'Admin demo loaded.'),
+        ('Mechanic', 'Mechanic demo loaded.'),
+      ]) {
+        await tester.tap(find.text(role));
+        await tester.pump();
+        await settle(tester, rounds: 2);
+        expect(find.text(line), findsOneWidget, reason: role);
+        expect(guideFigure(tester).mood, MascotMood.happy);
+        final checked = tester.getSemantics(find.bySemanticsLabel('Fill in the demo $role account'));
+        expect(checked.flagsCollection.isSelected, Tristate.isTrue);
+        // the check mark is in the chosen segment only
+        expect(
+            find.descendant(of: find.byType(AuthSegments<UserRole>), matching: find.byType(AppIcon)), findsOneWidget);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('no demo panel with Supabase: the guide is a small row above the form', (tester) async {
       await pumpAuth(tester, const LoginScreen(), app: AppState(RemoteLikeBackend()));
       expect(find.text('Try a demo account'), findsNothing);
       expect(find.text('Owner'), findsNothing);
+      final row = tester.widget<AuthGuide>(find.byType(AuthGuide));
+      expect(row.balloon, isTrue);
+      expect(row.size, AuthGuide.mascotWidth);
+      expect(guideState(tester).shownLine, LoginScreen.hello);
+      expect(tester.getRect(find.byType(AuthGuide)).bottom, lessThan(tester.getRect(field('Email')).top));
     });
 
     testWidgets('after Create account: email filled in and the banner (also with email confirmation)', (tester) async {
-      await pumpAuth(tester, const LoginScreen(prefillEmail: 'ana@mail.com', justRegistered: true, needsConfirmation: true));
+      await pumpAuth(
+          tester, const LoginScreen(prefillEmail: 'ana@mail.com', justRegistered: true, needsConfirmation: true));
       expect(find.text('Account created. Open the confirmation link in your email, then log in.'), findsOneWidget);
       expect(tester.widget<TextField>(input('Email')).controller!.text, 'ana@mail.com');
       expect(guideState(tester).shownLine, LoginScreen.allSet);
@@ -130,6 +181,8 @@ void main() {
 
     testWidgets('New here? Create account opens Create account', (tester) async {
       await pumpAuth(tester, const LoginScreen());
+      await tester.ensureVisible(find.text('Create account'));
+      await tester.pump();
       await tester.tap(find.text('Create account'));
       await settle(tester);
       expect(find.byType(RegisterScreen), findsOneWidget);
@@ -146,7 +199,8 @@ void main() {
       await tapPrimary(tester, 'Continue');
       expect(find.text('Step 2 of 2'), findsOneWidget);
       expect(find.text('Create your account'), findsOneWidget);
-      expect(guideState(tester).shownLine, RegisterScreen.almostThere);
+      expect(guideState(tester).shownLine, 'Signing up as a motorcycle owner.');
+      expect(guideFigure(tester).mood, MascotMood.happy);
       expect(find.text('Confirm password'), findsNothing);
 
       await tester.enterText(input('Full name'), 'Ana Putri');
@@ -178,9 +232,24 @@ void main() {
       await settle(tester, rounds: 2);
       await tester.tap(find.text('Register as admin'));
       await settle(tester, rounds: 2);
-      expect(find.text('Create your admin account'), findsOneWidget);
+      expect(find.text('Create your account'), findsOneWidget);
+      expect(guideState(tester).shownLine, 'Signing up as an admin.');
       expect(field('Staff code'), findsOneWidget);
       expect(field('Workshop name'), findsNothing);
+    });
+
+    testWidgets('the steps: Choose your role, then Create your account; the full name hint has no "e.g."',
+        (tester) async {
+      await pumpAuth(tester, const RegisterScreen());
+      expect(find.text('Choose your role'), findsOneWidget);
+      expect(find.text('How will you use MotorcycleCare?'), findsOneWidget);
+      expect(guideState(tester).shownLine, RegisterScreen.pickOne);
+      await tester.tap(find.text('Mechanic'));
+      await tapPrimary(tester, 'Continue');
+      expect(guideState(tester).shownLine, 'Signing up as a mechanic.');
+      final hint = tester.widget<TextField>(input('Full name')).decoration!.hintText;
+      expect(hint, 'Rizky Yudha');
+      expect(hint, isNot(contains('e.g.')));
     });
 
     testWidgets('the password meter counts up to 8, the only rule', (tester) async {
@@ -347,7 +416,8 @@ void main() {
       await tester.enterText(code, '');
       await tester.tap(code);
       await tester.pump();
-      await tester.state<EditableTextState>(find.descendant(of: code, matching: find.byType(EditableText)))
+      await tester
+          .state<EditableTextState>(find.descendant(of: code, matching: find.byType(EditableText)))
           .pasteText(SelectionChangedCause.toolbar);
       await tester.pump();
       expect(boxDigits(tester), ['6', '5', '4', '3', '2', '1']);
@@ -383,10 +453,11 @@ void main() {
       await settle(tester, rounds: 2);
       expect(guideFigure(tester).visor, 1);
       expect(guideState(tester).shownLine, AuthGuide.visorLine);
+      expect(find.text(AuthGuide.visorLine), findsOneWidget); // the demo panel's status line says it
       await tester.tap(input('Email'));
       await settle(tester, rounds: 2);
       expect(guideFigure(tester).visor, 0);
-      expect(guideState(tester).shownLine, LoginScreen.hello);
+      expect(guideState(tester).shownLine, LoginScreen.pickRole);
     });
 
     testWidgets('the visor on Create account and on the new password too', (tester) async {
@@ -407,13 +478,15 @@ void main() {
       await pumpAuth(tester, const LoginScreen());
       final hero = tester.widget<Hero>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(Hero)));
       expect(hero.tag, GuideHero.tag);
-      expect(tester.widget<HeroMode>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(HeroMode))).enabled,
+      expect(
+          tester.widget<HeroMode>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(HeroMode))).enabled,
           isTrue);
     });
 
     testWidgets('reduced motion: no flight, no slide; the visor fades in', (tester) async {
       await pumpAuth(tester, const LoginScreen(), reducedMotion: true);
-      expect(tester.widget<HeroMode>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(HeroMode))).enabled,
+      expect(
+          tester.widget<HeroMode>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(HeroMode))).enabled,
           isFalse);
       await tester.tap(input('Password'));
       await settle(tester, rounds: 2);
@@ -433,7 +506,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpAuth(tester, const LoginScreen());
       expect(find.bySemanticsLabel(LoginScreen.hello), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('Visor|Welcome back')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Visor|Ready to ride')), findsNothing);
       expect(tester.getSemantics(input('Email')).label, contains('Email'));
       // each control is announced once, with its role; icons inside fields are not separate images
       final back = tester.getSemantics(find.bySemanticsLabel('Back'));
@@ -456,6 +529,113 @@ void main() {
       }
       walk(root);
       expect(images, isEmpty, reason: 'unlabelled images');
+      handle.dispose();
+    });
+  });
+
+  group('Hero band', () {
+    testWidgets('it folds while the keyboard is up and opens again', (tester) async {
+      await pumpAuth(tester, const LoginScreen());
+      final hero = find.byType(AuthHero);
+      expect(tester.getSize(hero).height, AuthHero.fullHeight);
+      expect(find.text(AuthHeroText.login.subtitle!), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(tester.state<AuthHeroState>(hero).foldValue, inExclusiveRange(0, 1)); // 220 ms on its way
+      await settle(tester, rounds: 2);
+      expect(tester.state<AuthHeroState>(hero).foldValue, 1);
+      expect(tester.getSize(hero).height, AuthHero.foldedHeight);
+      expect(find.text(AuthHeroText.login.subtitle!), findsNothing);
+      expect(bike, findsNothing, reason: 'the bike has slid away and faded');
+      tester.view.resetViewInsets();
+      await tester.pump();
+      await settle(tester, rounds: 2);
+      expect(tester.getSize(hero).height, AuthHero.fullHeight);
+      expect(bike, findsOneWidget);
+    });
+
+    testWidgets('the bike and the disc stay still from page to page and step to step', (tester) async {
+      await pumpAuth(tester, const LoginScreen());
+      final rest = tester.getRect(bike);
+      expect(tester.widget<Hero>(find.ancestor(of: bike, matching: find.byType(Hero))).tag, AuthHero.heroTag);
+
+      Future<void> stillThrough(Future<void> Function() go, String what) async {
+        await go();
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+          expect(bike, findsOneWidget, reason: '$what, frame $i');
+          expect(tester.getRect(bike), rest, reason: '$what, frame $i');
+        }
+        await settle(tester, rounds: 2);
+        expect(tester.getRect(bike), rest, reason: what);
+      }
+
+      await tester.ensureVisible(find.text('Create account'));
+      await tester.pump();
+      expect(tester.getRect(bike), rest, reason: 'scrolling the form does not move the band');
+      await stillThrough(() => tester.tap(find.text('Create account')), 'Log in to Create account');
+      expect(find.byType(RegisterScreen), findsOneWidget);
+      await stillThrough(() async {
+        await tester.ensureVisible(find.text('Continue').last);
+        await tester.pump();
+        await tester.tap(find.text('Continue').last);
+      }, 'step 1 to step 2');
+      expect(find.text('Create your account'), findsOneWidget);
+      await stillThrough(() async {
+        await tester.ensureVisible(find.text('Log in').last);
+        await tester.pump();
+        await tester.tap(find.text('Log in').last);
+      }, 'Create account to Log in');
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await tester.enterText(input('Email'), 'rizky@mail.com');
+      await settle(tester, rounds: 2);
+      await stillThrough(() => tester.tap(find.text('Forgot password?')), 'Log in to Reset password');
+      await stillThrough(() => tapPrimary(tester, 'Send code'), 'step 1 to step 2 of the reset');
+      await stillThrough(() => tester.binding.handlePopRoute(), 'back to step 1');
+      await stillThrough(() => tester.binding.handlePopRoute(), 'back to Log in');
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    testWidgets('the entrance plays only when coming from the welcome screen', (tester) async {
+      await pumpAuth(tester, const LoginScreen(), settled: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final arriving = tester.getRect(bike);
+      await settle(tester);
+      final rest = tester.getRect(bike);
+      expect(arriving.left, greaterThan(rest.left + 2), reason: 'the bike slides in from the right');
+      expect(AuthEntrance.of(tester.element(find.byType(AuthHero))), isNotNull);
+
+      // between auth pages: no entrance, the words and the form simply crossfade
+      await tester.ensureVisible(find.text('Create account'));
+      await tester.pump();
+      await tester.tap(find.text('Create account'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final next = find.descendant(of: find.byType(RegisterScreen), matching: find.byType(AuthHero));
+      expect(AuthEntrance.of(tester.element(next)), isNull);
+      expect(find.byWidgetPredicate((w) => w is AuthReveal), findsWidgets); // the blocks are there, not staged
+      final reveals =
+          tester.widgetList<Opacity>(find.descendant(of: find.byType(RegisterScreen), matching: find.byType(Opacity)));
+      expect(reveals.where((o) => o.opacity < 1 && o.opacity > 0), isEmpty, reason: 'no staggered fade on the page');
+      await settle(tester);
+    });
+
+    testWidgets('reduced motion: the entrance only fades, nothing moves', (tester) async {
+      await pumpAuth(tester, const LoginScreen(), reducedMotion: true, settled: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final arriving = tester.getRect(bike);
+      await settle(tester);
+      expect(tester.getRect(bike), arriving);
+    });
+
+    testWidgets('the title is a heading; the bike and the disc are decoration', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpAuth(tester, const LoginScreen());
+      expect(tester.getSemantics(find.text('Welcome back.')).flagsCollection.isHeader, isTrue);
+      expect(find.ancestor(of: bike, matching: find.byType(ExcludeSemantics)), findsWidgets);
       handle.dispose();
     });
   });
@@ -497,12 +677,28 @@ void main() {
 
     for (final size in authScreens) {
       for (final scale in const [1.0, 1.3]) {
-        testWidgets('no overflow at ${size.width.toInt()}x${size.height.toInt()} x$scale; fields 52 dp, targets 48 dp',
-            (tester) async {
+        testWidgets(
+            'no overflow at ${size.width.toInt()}x${size.height.toInt()} x$scale; fields 56 dp, targets 48 dp; '
+            'the words never on the bike, the bike in one place', (tester) async {
+          Rect? bikeAt;
           await eachPage(tester, size, scale, (name) {
             for (final e in find.byType(AuthField).evaluate()) {
               final f = find.descendant(of: find.byWidget(e.widget), matching: find.byType(TextField));
-              expect(tester.getSize(f).height, scale == 1 ? 52 : greaterThanOrEqualTo(52), reason: name);
+              expect(tester.getSize(f).height, scale == 1 ? 56 : greaterThanOrEqualTo(56), reason: name);
+            }
+            if (bike.evaluate().isNotEmpty) {
+              final b = tester.getRect(bike);
+              expect(b.left, greaterThanOrEqualTo(size.width * 0.5 - 0.5),
+                  reason: '$name: the bike stays right of the middle');
+              for (final t in find.descendant(of: find.byType(AuthHero), matching: find.byType(Text)).evaluate()) {
+                final r = tester.getRect(find.byWidget(t.widget));
+                expect(r.right, lessThanOrEqualTo(b.left + 0.5),
+                    reason: '$name: "${(t.widget as Text).data}" on the bike');
+              }
+              expect(b, bikeAt ?? b, reason: '$name: the bike sits where it sat on the page before');
+              bikeAt = b;
+            } else {
+              expect(scale, greaterThan(1), reason: '$name: the bike only goes with large text');
             }
             for (final b in find.byType(AuthLink).evaluate()) {
               final s = tester.getSize(find.byWidget(b.widget));
@@ -511,7 +707,8 @@ void main() {
             // the guide's balloon stays on screen
             final balloon = find.descendant(
                 of: find.byType(AuthGuide),
-                matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter != null && w.painter is! MascotPainter));
+                matching: find
+                    .byWidgetPredicate((w) => w is CustomPaint && w.painter != null && w.painter is! MascotPainter));
             for (final r in balloon.evaluate().map((e) => tester.getRect(find.byWidget(e.widget)))) {
               expect(r.right, lessThanOrEqualTo(size.width - authSide + 0.5), reason: '$name balloon');
             }
@@ -522,7 +719,8 @@ void main() {
 
     for (final size in authScreens) {
       for (final scale in const [1.0, 1.3]) {
-        testWidgets('keyboard up at ${size.width.toInt()}x${size.height.toInt()} x$scale: the main button stays in view',
+        testWidgets(
+            'keyboard up at ${size.width.toInt()}x${size.height.toInt()} x$scale: the main button stays in view',
             (tester) async {
           final code = find.descendant(of: find.byType(CodeBoxes), matching: find.byType(TextField));
           for (final (page, label, target, act) in <(Widget, String, Finder, Future<void> Function()?)>[
@@ -543,6 +741,7 @@ void main() {
             tester.view.viewInsets = FakeViewPadding(bottom: keyboard * 3);
             await tester.pump();
             await settle(tester, rounds: 2);
+            expect(tester.state<AuthHeroState>(find.byType(AuthHero)).foldValue, 1, reason: 'the band folds');
             final button = find.widgetWithText(AppButton, label).last;
             final r = tester.getRect(button);
             expect(r.bottom, lessThanOrEqualTo(size.height - keyboard + 0.5), reason: '$label above the keyboard');

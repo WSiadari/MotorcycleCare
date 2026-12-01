@@ -22,7 +22,7 @@ file SVG.
 | Sumber | https://skfb.ly/6RzN6 |
 | Lisensi | Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/ |
 | File sumber | `design_source/scooter/` (tidak di-commit kecuali `LICENSE.txt`; checksum di `tools/welcome_render/source_checksums.sha256`) |
-| Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen |
+| Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen; `assets/auth/auth_login.webp` (hero band Login, Create account, Reset password) |
 
 Atribusi tampil di bagian bawah welcome screen dalam dua baris ("3D model "Motorcycle SZH2I2 Demo" by ChamberSu" /
 "CC BY 4.0 · modified"), dan teks lisensi lengkap terdaftar di `LicenseRegistry` sehingga muncul di halaman lisensi aplikasi (ketuk baris
@@ -52,6 +52,15 @@ Semua perubahan dilakukan pada salinan kerja (`design_source/blender/motorcyclec
    gambar fallback. Ekspor WebP 2.0x/3.0x.
 
 Model tidak dicerminkan; sisi kiri motor (tutup oli, belt, kopling) dirender apa adanya.
+
+### Turunan untuk layar auth
+
+`assets/auth/auth_login.webp` (2.0x) dan `assets/auth/3.0x/auth_login.webp` adalah turunan model yang sama, dengan
+perubahan berupa **render potongan kamera tambahan**: motor utuh dari sudut 3/4 depan-kiri (yaw 45°, elevasi 10°,
+70 mm), dibuat oleh `tools/auth_render/render_heroes.py` dari salinan kerja yang sama. Lookdev (B2) dan studio sama
+dengan welcome screen; hanya untuk render ini dipakai look AgX "Base Contrast", exposure +0,08 dan fill lembut
+dari arah kamera, tanpa bayangan lantai (motor dipotong garis hero). Satu gambar dipakai di semua layar auth (Login,
+Create account, Reset password). Kredit model tetap tampil di welcome screen dan di halaman lisensi aplikasi.
 
 ## Font
 

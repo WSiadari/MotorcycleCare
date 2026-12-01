@@ -8,12 +8,18 @@ class AppColors {
   static const surface = Color(0xFFFFFFFF);
   static const border = Color(0xFFEFE6DC);
   static const borderStrong = Color(0xFF968878);
+
+  /// Border of the auth pages' input fields (clearly visible on white and on the studio background).
+  static const fieldBorder = Color(0xFFCFC3B5);
   static const text = Color(0xFF1E1A17);
   static const muted = Color(0xFF6F6862);
 
   static const accent = Color(0xFFE2622B);
   static const accentStrong = Color(0xFFB84A1A);
   static const accentSoft = Color(0xFFFCEFE6);
+
+  /// The flat disc behind the auth hero drawings: [accent] at 28 % over the studio background.
+  static const heroDisc = Color(0xFFEEC7B3);
   static const track = Color(0xFFFBEBDD);
 
   static const danger = Color(0xFFB02E25);

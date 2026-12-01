@@ -9,7 +9,6 @@ import '../../widgets/common.dart';
 import 'auth_kit.dart';
 import 'login_screen.dart';
 import 'welcome/mascot.dart';
-import 'welcome/welcome_route.dart';
 
 /// Create account, in two steps on one page: how the app will be used (owner or mechanic; staff with a
 /// code register as admin), then the account itself. Opens Log in once the account is created.
@@ -18,7 +17,11 @@ class RegisterScreen extends StatefulWidget {
 
   /// What the guide says.
   static const pickOne = "Pick one, I'll set things up.";
-  static const almostThere = 'Almost there!';
+  static String signingUp(UserRole role) => switch (role) {
+        UserRole.owner => 'Signing up as a motorcycle owner.',
+        UserRole.mechanic => 'Signing up as a mechanic.',
+        UserRole.admin => 'Signing up as an admin.',
+      };
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -125,7 +128,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
     TextInput.finishAutofillContext();
-    Navigator.of(context).pushReplacement(WelcomeRoute(
+    Navigator.of(context).pushReplacement(AuthRoute(
       builder: (_) => LoginScreen(
         prefillEmail: _email.text.trim(),
         justRegistered: true,
@@ -135,9 +138,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   List<Widget> _roleStep() => [
-        const AuthStep('Step 1 of 2'),
-        const AuthTitle('How will you use MotorcycleCare?', null),
-        const SizedBox(height: 24),
         _RoleRow(
           icon: 'bike',
           title: 'Motorcycle owner',
@@ -163,16 +163,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   List<Widget> _accountStep() {
     final role = _role;
     return [
-      const AuthStep('Step 2 of 2'),
-      AuthTitle(
-        role == UserRole.admin ? 'Create your admin account' : 'Create your account',
-        switch (role) {
-          UserRole.owner => 'Signing up as a motorcycle owner.',
-          UserRole.mechanic => 'Signing up as a mechanic.',
-          UserRole.admin => 'Signing up as an admin, with a staff code.',
-        },
-      ),
-      const SizedBox(height: 24),
       if (_error != null) authBanner(_error!, error: true),
       AutofillGroup(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -180,7 +170,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             label: 'Full name',
             controller: _name,
             icon: 'user',
-            hint: 'e.g. Rizky Yudha',
+            hint: 'Rizky Yudha',
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.name],
@@ -193,8 +183,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               if (n.isNotEmpty && n.length < 3) setState(() => _nameError = 'Enter your full name.');
             },
           ),
-          const SizedBox(height: 16),
           AuthField(
+            gapAbove: authFieldGap,
             label: 'Email',
             controller: _email,
             icon: 'mail',
@@ -211,8 +201,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             },
           ),
           if (role == UserRole.mechanic) ...[
-            const SizedBox(height: 16),
             AuthField(
+              gapAbove: authFieldGap,
               label: 'Workshop name',
               controller: _workshop,
               icon: 'wrench',
@@ -227,8 +217,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ],
           if (role == UserRole.admin) ...[
-            const SizedBox(height: 16),
             AuthField(
+              gapAbove: authFieldGap,
               label: 'Staff code',
               controller: _staffCode,
               icon: 'shield',
@@ -242,8 +232,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               },
             ),
           ],
-          const SizedBox(height: 16),
           AuthField(
+            gapAbove: authFieldGap,
             label: 'Password',
             controller: _password,
             focusNode: _passwordFocus,
@@ -271,7 +261,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ? (MascotMood.thinking, RegisterScreen.pickOne)
         : _rejected
             ? (MascotMood.worried, LoginScreen.failed)
-            : (MascotMood.greet, RegisterScreen.almostThere);
+            : (MascotMood.happy, RegisterScreen.signingUp(_role));
     return PopScope(
       canPop: _step == 1,
       onPopInvokedWithResult: (didPop, _) {
@@ -279,13 +269,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       },
       child: AuthScaffold(
         onBack: _step == 2 ? _toRole : null,
-        guide: AuthGuide(
-          mood: mood,
-          line: line,
-          visor: _passwordFocus.hasFocus,
-          lines: const [RegisterScreen.pickOne, RegisterScreen.almostThere, LoginScreen.failed],
-        ),
+        hero: AuthHero(_step == 1 ? AuthHeroText.registerRole : AuthHeroText.registerAccount),
         content: [
+          AuthGuide(
+            mood: mood,
+            line: line,
+            visor: _passwordFocus.hasFocus,
+            lines: [
+              RegisterScreen.pickOne,
+              for (final r in UserRole.values) RegisterScreen.signingUp(r),
+              LoginScreen.failed,
+            ],
+          ),
+          const SizedBox(height: 20),
           AuthSteps(
             step: _step,
             child: Column(
@@ -295,12 +291,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ],
         primary: _step == 1
-            ? AppButton('Continue', height: 52, onPressed: () => _toAccount())
-            : AppButton('Create account', height: 52, busy: _busy, onPressed: _submit),
+            ? AppButton('Continue', height: 56, onPressed: () => _toAccount())
+            : AppButton('Create account', height: 56, busy: _busy, onPressed: _submit),
         footer: [
           AuthSwitch('Already have an account?', 'Log in',
-              onTap: () =>
-                  Navigator.of(context).pushReplacement(WelcomeRoute(builder: (_) => const LoginScreen()))),
+              onTap: () => Navigator.of(context).pushReplacement(AuthRoute(builder: (_) => const LoginScreen()))),
         ],
       ),
     );
@@ -335,8 +330,8 @@ class _RoleRow extends StatelessWidget {
       child: Material(
         color: AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: selected ? AppColors.accent : AppColors.border, width: selected ? 2 : 1),
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: selected ? AppColors.accent : AppColors.fieldBorder, width: selected ? 2 : 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -349,10 +344,11 @@ class _RoleRow extends StatelessWidget {
                 AppIcon(icon, size: 24, color: AppColors.accentStrong),
                 const SizedBox(width: 16),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title, style: AuthText.label.copyWith(fontSize: 15, height: 20 / 15)),
+                  child:
+                      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(title, style: AuthText.label.copyWith(fontSize: 16, height: 22 / 16)),
                     const SizedBox(height: 2),
-                    Text(sentence, style: AuthText.body.copyWith(fontSize: 13, height: 18 / 13)),
+                    Text(sentence, style: AuthText.body.copyWith(fontSize: 14, height: 20 / 14)),
                   ]),
                 ),
                 const SizedBox(width: 12),

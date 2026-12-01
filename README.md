@@ -160,6 +160,7 @@ reset password untuk semua akun demo adalah `123456`. Akun demo lainnya tercantu
 - `docs/design/welcome-screen.md`: konsep, storyboard, dan spesifikasi welcome screen 3D; aset dibuat dengan
   pipeline `tools/welcome_render/`. Model 3D "Motorcycle SZH2I2 Demo" oleh ChamberSu (CC BY 4.0, dimodifikasi),
   rincian kredit dan perubahan di `docs/ASSETS.md`.
+- `tools/auth_render/`: render motor di hero band layar Login, Create account, dan Reset password (model 3D yang sama).
 - File Figma di root repo: desain antarmuka untuk setiap role.
   - `MotorcycleCare – User App Prototype.fig`
   - `MotorcycleCare - Mechanic UI (Orange).fig`

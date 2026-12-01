@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -193,12 +195,14 @@ void main() {
     expect(mid.moodT, inExclusiveRange(0, 1));
     // the page's balloon waits for the guide to land
     expect(tester.state<AuthGuideState>(find.byType(AuthGuide)).balloonValue, 0, reason: 'balloon during the flight');
+    // it lands at the page's guide size (the demo panel's 64 dp here), never bigger or smaller on the way
+    final landing = tester.widget<AuthGuide>(find.byType(AuthGuide)).size;
     final r = flyingRect();
-    expect(r.width, inExclusiveRange(AuthGuide.mascotWidth - 0.5, start.width + 0.5));
+    expect(r.width, inInclusiveRange(math.min(landing, start.width) - 0.5, math.max(landing, start.width) + 0.5));
     await tester.pumpAndSettle();
     expect(flying(), isNull);
     final end = tester.getRect(figureIn(AuthGuide));
-    expect(end.width, closeTo(AuthGuide.mascotWidth, 0.01));
+    expect(end.width, closeTo(landing, 0.01));
     expect(tester.widget<Hero>(find.descendant(of: find.byType(AuthGuide), matching: find.byType(Hero))).tag,
         GuideHero.tag);
 

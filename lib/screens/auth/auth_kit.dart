@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,39 +16,51 @@ import 'welcome/guide_hero.dart';
 import 'welcome/guide_layer.dart';
 import 'welcome/mascot.dart';
 
-// Log in, Create account and Reset password share the welcome screen's room: the studio background, the
-// logo and wordmark in the top left, Plus Jakarta Sans, the guide mascot under the header. No cards, no
-// decorative gradients; 24 dp side margins on an 8 dp grid.
+// Log in, Create account and Reset password share one frame: the welcome screen's logo and wordmark on the
+// studio background, a hero band with a big title on the left and a render of the welcome bike on the right
+// (over a flat peach disc, cut by the screen edge and the band's hairline), then the form on 24 dp margins.
+// No cards, no decorative gradients.
 
 /// Text styles of the auth pages.
 class AuthText {
   AuthText._();
 
-  static TextStyle get title => sans(28, FontWeight.w700, AppColors.text, 34 / 28).copyWith(letterSpacing: -0.5);
-  static TextStyle get subtitle => sans(15, FontWeight.w400, AppColors.muted, 22 / 15);
-  static TextStyle get step => sans(13, FontWeight.w600, AppColors.muted, 18 / 13);
-  static TextStyle get label => sans(13, FontWeight.w600, AppColors.text, 18 / 13);
-  static TextStyle get input => sans(15, FontWeight.w500, AppColors.text, 20 / 15);
-  static TextStyle get hint => sans(15, FontWeight.w400, AppColors.muted, 20 / 15);
-  static TextStyle get helper => sans(12, FontWeight.w500, AppColors.muted, 16 / 12);
-  static TextStyle get error => sans(12, FontWeight.w600, AppColors.danger, 16 / 12);
-  static TextStyle get body => sans(14, FontWeight.w400, AppColors.muted, 20 / 14);
-  static TextStyle get link => sans(14, FontWeight.w700, AppColors.accentStrong, 20 / 14);
+  static TextStyle get heroTitle => sans(34, FontWeight.w800, AppColors.text, 38 / 34).copyWith(letterSpacing: -0.8);
+  static TextStyle get heroTitleFolded =>
+      sans(24, FontWeight.w800, AppColors.text, 28 / 24).copyWith(letterSpacing: -0.5);
+  static TextStyle get heroSubtitle => sans(16, FontWeight.w400, AppColors.muted, 22 / 16);
+  static TextStyle get eyebrow => sans(13, FontWeight.w600, AppColors.accentStrong, 18 / 13);
+  static TextStyle get label => sans(15, FontWeight.w600, AppColors.text, 20 / 15);
+  static TextStyle get input => sans(17, FontWeight.w500, AppColors.text, 22 / 17);
+  static TextStyle get hint => sans(17, FontWeight.w400, AppColors.muted, 22 / 17);
+  static TextStyle get helper => sans(13, FontWeight.w500, AppColors.muted, 18 / 13);
+  static TextStyle get error => sans(13, FontWeight.w600, AppColors.danger, 18 / 13);
+  static TextStyle get body => sans(15, FontWeight.w400, AppColors.muted, 20 / 15);
+  static TextStyle get link => sans(15, FontWeight.w600, AppColors.accentStrong, 20 / 15);
+  static TextStyle get guide => sans(16, FontWeight.w600, AppColors.text, 22 / 16);
+  static TextStyle get panelTitle => sans(17, FontWeight.w700, AppColors.text, 22 / 17);
+  static TextStyle get panelStatus => sans(15, FontWeight.w400, AppColors.muted, 20 / 15);
 }
 
 /// Side margin of the auth pages.
 const authSide = 24.0;
 
-/// Logo and wordmark, as on the welcome screen, with a back arrow (48 dp) when there is somewhere to go back.
+/// Space between two form fields.
+const authFieldGap = 20.0;
+
+/// Logo (28 dp) and wordmark, as on the welcome screen, with a back arrow (48 dp) when there is somewhere to
+/// go back. The brand is left out for screen readers: the hero title names the page.
 class AuthHeader extends StatelessWidget {
   const AuthHeader({super.key, this.onBack});
 
   final VoidCallback? onBack;
 
+  static const height = 56.0;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 56,
+      height: height,
       child: Row(children: [
         if (onBack != null) ...[
           const SizedBox(width: 12),
@@ -72,31 +85,537 @@ class AuthHeader extends StatelessWidget {
           const SizedBox(width: 4),
         ] else
           const SizedBox(width: authSide),
-        SvgPicture.asset('assets/brand/logo_mark.svg', width: 24, height: 24, semanticsLabel: 'MotorcycleCare logo'),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text('MotorcycleCare',
-              style: sans(15, FontWeight.w700, AppColors.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Expanded(
+          child: ExcludeSemantics(
+            child: Row(children: [
+              SvgPicture.asset('assets/brand/logo_mark.svg', width: 28, height: 28),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text('MotorcycleCare',
+                    style: sans(17, FontWeight.w700, AppColors.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ]),
+          ),
         ),
       ]),
     );
   }
 }
 
-/// Page frame of the auth screens: header, the guide, the form, the main button and what follows it.
-/// While the keyboard is up the main button stays just above it (the form scrolls underneath), so it is
-/// always in view; the focused field scrolls into view by itself.
+// ------------------------------------------------------------------ routes and entrance
+/// Route between two auth pages (Log in, Create account, Reset password): a plain crossfade (220 ms,
+/// 150 ms with reduced motion). The hero's bike and disc are the same Hero on every auth page and sit in
+/// the same place, so they stay still; only the words and the form change. From the welcome screen the
+/// first auth page opens with [WelcomeRoute] instead, and plays its entrance ([AuthEntrance]).
+class AuthRoute<T> extends PageRouteBuilder<T> {
+  AuthRoute({required WidgetBuilder builder})
+      : super(
+          transitionDuration: Motion.authStep,
+          reverseTransitionDuration: Motion.authStep,
+          pageBuilder: (context, _, __) => builder(context),
+          transitionsBuilder: (context, animation, _, child) => FadeTransition(
+            opacity: CurvedAnimation(parent: animation, curve: Motion.standard),
+            child: child,
+          ),
+        );
+
+  @override
+  Duration get transitionDuration => _reduced ? Motion.authReduced : Motion.authStep;
+
+  @override
+  Duration get reverseTransitionDuration => transitionDuration;
+
+  bool get _reduced {
+    final context = navigator?.context;
+    return context != null && (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+  }
+
+  /// Whether the page in [context] was opened from another auth page.
+  static bool between(BuildContext context) => ModalRoute.of(context) is AuthRoute;
+}
+
+/// Plays the page's entrance once, when the auth pages are entered from the welcome screen: the hero disc
+/// grows in, the bike comes in from the right, and the title and the blocks of the form follow 40 ms apart
+/// ([AuthReveal]). With reduced motion everything only fades in (150 ms). A page opened from another auth
+/// page has no entrance: its [AuthRoute] crossfades it in, and the bike and disc are already there.
+class AuthEntrance extends StatefulWidget {
+  const AuthEntrance({super.key, required this.child});
+
+  final Widget child;
+
+  /// Length of the whole entrance; the parts are intervals of it.
+  static const total = Duration(milliseconds: 900);
+
+  /// The entrance of the page in [context]; null when it does not play one.
+  static Animation<double>? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_EntranceScope>()?.animation;
+
+  /// The part of the entrance from [start] for [length].
+  static Animation<double> part(Animation<double> entrance, Duration start, Duration length, Curve curve) {
+    final t = total.inMicroseconds;
+    final a = (start.inMicroseconds / t).clamp(0.0, 1.0);
+    final b = ((start + length).inMicroseconds / t).clamp(a, 1.0);
+    return CurvedAnimation(parent: entrance, curve: Interval(a, b, curve: curve));
+  }
+
+  @override
+  State<AuthEntrance> createState() => _AuthEntranceState();
+}
+
+class _AuthEntranceState extends State<AuthEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: AuthEntrance.total);
+  bool? _plays;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_plays == null) {
+      _plays = !AuthRoute.between(context);
+      if (_plays!) {
+        _c.forward();
+      } else {
+        _c.value = 1;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _plays == true ? _EntranceScope(animation: _c, child: widget.child) : widget.child;
+}
+
+class _EntranceScope extends InheritedWidget {
+  const _EntranceScope({required this.animation, required super.child});
+
+  final Animation<double> animation;
+
+  @override
+  bool updateShouldNotify(_EntranceScope old) => old.animation != animation;
+}
+
+/// One block of the page in the entrance: it fades in and rises 8 dp, 40 ms after the block before it.
+class AuthReveal extends StatelessWidget {
+  const AuthReveal({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final entrance = AuthEntrance.of(context);
+    if (entrance == null) return child;
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final t = reduced
+        ? AuthEntrance.part(entrance, Duration.zero, Motion.authReduced, Curves.linear)
+        : AuthEntrance.part(entrance, Motion.authStagger * index, Motion.medium, Motion.decelerate);
+    return AnimatedBuilder(
+      animation: t,
+      child: child,
+      builder: (context, child) {
+        if (t.value >= 1) return child!;
+        return Opacity(
+          opacity: t.value,
+          child: reduced ? child : Transform.translate(offset: Offset(0, 8 * (1 - t.value)), child: child),
+        );
+      },
+    );
+  }
+}
+
+// ------------------------------------------------------------------ hero
+/// The words of one auth page's hero band. [all] lists every one: the band is laid out for all of them at
+/// once, so it has the same height and the bike the same place on every auth page.
+class AuthHeroText {
+  const AuthHeroText(this.title, {this.eyebrow, this.subtitle});
+
+  final String title;
+  final String? eyebrow;
+  final String? subtitle;
+
+  static const login = AuthHeroText('Welcome back.', subtitle: 'Track service for every bike you ride.');
+  static const loginRegistered =
+      AuthHeroText('Log in to continue', subtitle: 'Use the email and password you just created.');
+  static const loginReset = AuthHeroText('Log in to continue', subtitle: 'Track service for every bike you ride.');
+  static const registerRole =
+      AuthHeroText('Choose your role', eyebrow: 'Step 1 of 2', subtitle: 'How will you use MotorcycleCare?');
+  static const registerAccount = AuthHeroText('Create your account', eyebrow: 'Step 2 of 2');
+  static const forgotEmail = AuthHeroText('Reset your password', eyebrow: 'Step 1 of 3');
+  static const forgotCode = AuthHeroText('Enter the code', eyebrow: 'Step 2 of 3');
+  static const forgotPassword = AuthHeroText('Set a new password', eyebrow: 'Step 3 of 3');
+
+  static const all = [
+    login,
+    loginRegistered,
+    loginReset,
+    registerRole,
+    registerAccount,
+    forgotEmail,
+    forgotCode,
+    forgotPassword,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthHeroText && other.title == title && other.eyebrow == eyebrow && other.subtitle == subtitle;
+
+  @override
+  int get hashCode => Object.hash(title, eyebrow, subtitle);
+}
+
+/// Geometry of the hero band for a page width, the same on every auth page.
+class _HeroLayout {
+  _HeroLayout({
+    required this.col,
+    required this.full,
+    required this.folded,
+    required this.showArt,
+    required this.artW,
+    required this.artH,
+    required this.artLeft,
+    required this.disc,
+    required this.discDx,
+    required this.subtitleLines,
+  });
+
+  /// Width of the text column, and the band's open and folded heights.
+  final double col, full, folded;
+  final bool showArt;
+
+  /// The bike image (its left edge on the page) and the disc (diameter, centre relative to the image left).
+  final double artW, artH, artLeft, disc, discDx;
+  final int subtitleLines;
+
+  static TextPainter _painter(String text, TextStyle style, TextScaler scaler, {int? maxLines}) => TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: maxLines,
+        ellipsis: maxLines == null ? null : '…',
+      );
+
+  static double _height(String? text, TextStyle style, double width, TextScaler scaler, {int? maxLines}) {
+    if (text == null) return 0;
+    return (_painter(text, style, scaler, maxLines: maxLines)..layout(maxWidth: width)).height;
+  }
+
+  static double _longestWord(String text, TextStyle style, TextScaler scaler) =>
+      text.split(' ').map((w) => (_painter(w, style, scaler)..layout()).width).fold(0.0, math.max);
+
+  /// Text block height of [t] in a column [width] wide.
+  static double textHeight(AuthHeroText t, double width, TextScaler scaler, int subtitleLines) =>
+      (t.eyebrow == null ? 0.0 : _height(t.eyebrow, AuthText.eyebrow, width, scaler) + 6) +
+      _height(t.title, AuthText.heroTitle, width, scaler) +
+      (t.subtitle == null ? 0 : 8 + _height(t.subtitle, AuthText.heroSubtitle, width, scaler, maxLines: subtitleLines));
+
+  static double foldedTextHeight(AuthHeroText t, double width, TextScaler scaler) =>
+      (t.eyebrow == null ? 0.0 : _height(t.eyebrow, AuthText.eyebrow, width, scaler) + 4) +
+      _height(t.title, AuthText.heroTitleFolded, width, scaler);
+
+  factory _HeroLayout.of(double width, bool short, TextScaler scaler, AuthHeroText current) {
+    final texts = {...AuthHeroText.all, current};
+    final subtitleLines = short ? 1 : 2;
+    final fullText = width - 2 * authSide;
+    // text column: 55 %, wider when a word of a title would not fit (the bike gets smaller instead)
+    final longest = texts.map((t) => _longestWord(t.title, AuthText.heroTitle, scaler)).fold(0.0, math.max);
+    final col = math.min(fullText, math.max(width * AuthHero.textShare - authSide, longest + 1));
+    final textH = texts.map((t) => textHeight(t, col, scaler, subtitleLines)).fold(0.0, math.max);
+    final full = math.max(short ? AuthHero.shortHeight : AuthHero.fullHeight, 20 + textH + 24);
+    final foldedH = texts.map((t) => foldedTextHeight(t, fullText, scaler)).fold(0.0, math.max);
+    final folded = math.max(AuthHero.foldedHeight, 16 + foldedH + 16);
+    // the bike: its visible part as high as the band, smaller when the text column leaves less room
+    final room = width - (authSide + col) - 8;
+    final artH0 = full / (1 - AuthHero.belowHairline);
+    final artW0 = artH0 * AuthHero.artAspect;
+    final k = math.min(1.0, room / (artW0 * AuthHero.visibleShare));
+    final artW = artW0 * k, artH = artH0 * k;
+    final artLeft = width - artW * AuthHero.visibleShare;
+    final disc = AuthHero.discDiameter * artH / 232;
+    // the disc keeps 12 dp clear of the text column
+    final cx = math.max(artLeft + artW * AuthHero.discCentre.dx, authSide + col + 12 + disc / 2);
+    return _HeroLayout(
+      col: col,
+      full: full,
+      folded: folded,
+      showArt: room >= AuthHero.minArtWidth,
+      artW: artW,
+      artH: artH,
+      artLeft: artLeft,
+      disc: disc,
+      discDx: cx - artLeft,
+      subtitleLines: subtitleLines,
+    );
+  }
+}
+
+/// The band under the header: an optional step line, the title (34/38 extra bold) and a line below it on
+/// the left (55 % of the width); on the right the welcome bike over a flat peach disc, cut by the screen
+/// edge and by the hairline that closes the band. The band is laid out for every auth page's words at once
+/// ([AuthHeroText.all]), and the bike and the disc are one Hero ([heroTag]): from page to page they stay
+/// exactly where they are while the words crossfade. A long title makes the bike smaller, never the other
+/// way round; when there is no room left it goes. While the keyboard is up the band folds to 96 dp: the
+/// title shrinks to 24/28, the line below goes, the bike and the disc slide 24 dp right and fade.
+class AuthHero extends StatefulWidget {
+  const AuthHero(this.text, {super.key});
+
+  final AuthHeroText text;
+
+  /// The welcome bike with its studio look, the same image on every auth page (rendered by
+  /// tools/auth_render/render_heroes.py).
+  static const bike = 'assets/auth/auth_login.webp';
+
+  /// Hero tag of the bike and the disc.
+  static const heroTag = 'auth-hero-bike';
+
+  static const fullHeight = 216.0;
+  static const shortHeight = 170.0;
+  static const foldedHeight = 96.0;
+
+  /// Screens shorter than this (dp) get the short band.
+  static const shortScreen = 700.0;
+
+  /// Share of the width for the text column.
+  static const textShare = 0.55;
+
+  /// How the bike image sits (as in tools/auth_render/render_heroes.py): this share of its width is in view, the
+  /// rest runs off the screen; this share of its height reaches under the hairline.
+  static const visibleShare = 0.67;
+  static const belowHairline = 0.07;
+  static const artAspect = 240 / 230;
+
+  /// The disc behind the top of the bike, for an image 232 dp high; its centre in the image.
+  static const discDiameter = 190.0;
+  static const discCentre = Offset(90 / 240, 100 / 230);
+
+  /// The narrowest piece of the bike worth showing.
+  static const minArtWidth = 96.0;
+
+  @override
+  State<AuthHero> createState() => AuthHeroState();
+}
+
+class AuthHeroState extends State<AuthHero> with SingleTickerProviderStateMixin {
+  late final AnimationController _fold = AnimationController(vsync: this, duration: Motion.heroFold);
+  bool _folded = false;
+
+  /// 0: open, 1: folded for the keyboard (tests).
+  @visibleForTesting
+  double get foldValue => _fold.value;
+
+  bool get _reduced => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    // the layout measures the words; measure again once the fonts have loaded
+    PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
+  }
+
+  void _fontsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final keyboard = AuthScaffold.keyboardOpen(context);
+    if (keyboard != _folded) {
+      _folded = keyboard;
+      _fold.animateTo(keyboard ? 1 : 0,
+          duration: _reduced ? Motion.authReduced : Motion.heroFold, curve: Motion.standard);
+    }
+  }
+
+  @override
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
+    _fold.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final scaler = MediaQuery.textScalerOf(context);
+    final short = MediaQuery.sizeOf(context).height < AuthHero.shortScreen;
+    final reduced = _reduced;
+    final entrance = AuthEntrance.of(context);
+    return LayoutBuilder(builder: (context, c) {
+      final width = c.maxWidth;
+      final g = _HeroLayout.of(width, short, scaler, w.text);
+      final fullText = width - 2 * authSide;
+      return AnimatedBuilder(
+        animation: Listenable.merge([_fold, if (entrance != null) entrance]),
+        builder: (context, _) {
+          // with reduced motion the band snaps to its size; the bike still fades
+          final f = reduced ? (_folded ? 1.0 : 0.0) : _fold.value;
+          final fade = _fold.value;
+          final h = lerpDouble(g.full, g.folded, f)!;
+          final artTop = h - g.artH * (1 - AuthHero.belowHairline);
+          final discIn = entrance == null
+              ? 1.0
+              : AuthEntrance.part(
+                      entrance, Duration.zero, reduced ? Motion.authReduced : Motion.medium, Motion.decelerate)
+                  .value;
+          // the bike comes in from the right (a plain fade with reduced motion)
+          final artIn = entrance == null
+              ? 1.0
+              : (reduced
+                      ? AuthEntrance.part(entrance, Duration.zero, Motion.authReduced, Curves.linear)
+                      : AuthEntrance.part(entrance, Motion.heroArtDelay, Motion.heroArtIn, Motion.decelerate))
+                  .value;
+          final slide = reduced ? 0.0 : 24 * fade;
+          final arrive = reduced ? 0.0 : 24 * (1 - artIn);
+          final cy = artTop + g.artH * AuthHero.discCentre.dy;
+          final textW = f >= 0.5 ? fullText : g.col;
+          return SizedBox(
+            height: h,
+            child: Stack(clipBehavior: Clip.none, children: [
+              if (g.showArt)
+                Positioned.fill(
+                  child: Hero(
+                    tag: AuthHero.heroTag,
+                    child: ExcludeSemantics(
+                      child: ClipRect(
+                        child: Stack(clipBehavior: Clip.hardEdge, children: [
+                          if (fade < 1)
+                            Positioned(
+                              left: g.artLeft + g.discDx - g.disc / 2 + slide,
+                              top: cy - g.disc / 2,
+                              width: g.disc,
+                              height: g.disc,
+                              child: Opacity(
+                                opacity: (1 - fade) * discIn,
+                                child: Transform.scale(
+                                  scale: reduced ? 1 : 0.9 + 0.1 * discIn,
+                                  child: const DecoratedBox(
+                                    decoration: BoxDecoration(color: AppColors.heroDisc, shape: BoxShape.circle),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (fade < 1)
+                            Positioned(
+                              left: g.artLeft + slide + arrive,
+                              top: artTop,
+                              width: g.artW,
+                              height: g.artH,
+                              child: Opacity(
+                                opacity: (1 - fade) * artIn,
+                                child: Image.asset(
+                                  AuthHero.bike,
+                                  width: g.artW,
+                                  height: g.artH,
+                                  fit: BoxFit.fill,
+                                  filterQuality: FilterQuality.medium,
+                                  gaplessPlayback: true,
+                                  excludeFromSemantics: true,
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: authSide,
+                top: lerpDouble(20, 16, f),
+                width: textW,
+                child: AuthReveal(
+                  index: 0,
+                  child: AnimatedSwitcher(
+                    duration: reduced ? Motion.authReduced : Motion.authStep,
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topLeft,
+                      children: [...previous, if (current != null) current],
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(w.text),
+                      child: _HeroText(text: w.text, fold: f, subtitleLines: g.subtitleLines),
+                    ),
+                  ),
+                ),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 1,
+                child: ColoredBox(color: AppColors.border),
+              ),
+            ]),
+          );
+        },
+      );
+    });
+  }
+}
+
+class _HeroText extends StatelessWidget {
+  const _HeroText({required this.text, required this.fold, required this.subtitleLines});
+
+  final AuthHeroText text;
+  final double fold;
+  final int subtitleLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = text.subtitle;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (text.eyebrow != null) ...[
+        Text(text.eyebrow!, style: AuthText.eyebrow),
+        SizedBox(height: lerpDouble(6, 4, fold)),
+      ],
+      Semantics(
+        header: true,
+        child: Text(text.title, style: TextStyle.lerp(AuthText.heroTitle, AuthText.heroTitleFolded, fold)),
+      ),
+      if (subtitle != null && fold < 1)
+        ExcludeSemantics(
+          excluding: fold >= 0.5,
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.topLeft,
+              heightFactor: 1 - fold,
+              child: Opacity(
+                opacity: 1 - fold,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(subtitle,
+                      style: AuthText.heroSubtitle, maxLines: subtitleLines, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ page frame
+/// Page frame of the auth screens: the header and the hero band, which stay put, then (scrolling under the
+/// band's hairline) the form blocks, the main button and what follows it. While the keyboard is up the hero
+/// folds and the main button stays just above the keyboard (the form scrolls underneath), so it is always
+/// in view; the focused field scrolls into view by itself.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
-    required this.guide,
+    required this.hero,
     required this.content,
     required this.primary,
     this.footer = const [],
     this.onBack,
   });
 
-  final Widget guide;
+  final Widget hero;
+
+  /// The blocks under the hairline, in reading order (the entrance plays them in this order too).
   final List<Widget> content;
   final Widget primary;
   final List<Widget> footer;
@@ -104,16 +623,23 @@ class AuthScaffold extends StatelessWidget {
   /// The back arrow; null: it pops the page when there is one below.
   final VoidCallback? onBack;
 
-  static bool keyboardOpen(BuildContext context) => MediaQuery.viewInsetsOf(context).bottom > 0;
+  /// Whether the keyboard is up. Inside the page the [Scaffold] has already taken the keyboard out of the
+  /// media query (it resizes the body), so the page frame passes the answer down.
+  static bool keyboardOpen(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KeyboardScope>()?.open ?? MediaQuery.viewInsetsOf(context).bottom > 0;
 
   /// The main button, announced as a button.
   Widget get _button => Semantics(container: true, button: true, child: primary);
+
+  /// The bar that keeps the main button above the keyboard: hairline, 8 dp, the 56 dp button, 8 dp.
+  static const _barHeight = 1 + 8 + 56 + 8.0;
 
   @override
   Widget build(BuildContext context) {
     final keyboard = keyboardOpen(context);
     final canPop = ModalRoute.of(context)?.canPop ?? false;
     final back = onBack ?? (canPop ? () => Navigator.of(context).maybePop() : null);
+    var i = 1;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Color(0x00000000),
@@ -126,112 +652,83 @@ class AuthScaffold extends StatelessWidget {
         backgroundColor: studioColor,
         body: SafeArea(
           bottom: false,
-          child: Column(children: [
-            AuthHeader(onBack: back),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                    authSide, 8, authSide, (keyboard ? 16 : 24) + MediaQuery.paddingOf(context).bottom),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  guide,
-                  const SizedBox(height: 16),
-                  ...content,
-                  if (!keyboard) ...[const SizedBox(height: 24), _button],
-                  ...footer,
+          child: AuthEntrance(
+            child: _KeyboardScope(
+              open: keyboard,
+              child: LayoutBuilder(
+                builder: (context, frame) => Column(children: [
+                  AuthHeader(onBack: back),
+                  // the band stays put (only the form scrolls under its hairline), so the bike never moves with
+                  // the scroll and is in the same place when the next auth page crossfades in. While it folds for
+                  // the keyboard it may not yet fit beside the button bar: it is cut for those few frames.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxHeight: math.max(0.0, frame.maxHeight - AuthHeader.height - (keyboard ? _barHeight : 0))),
+                    child: ClipRect(child: hero),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                          authSide, 20, authSide, (keyboard ? 16 : 24) + MediaQuery.paddingOf(context).bottom),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (final c in content) AuthReveal(index: i++, child: c),
+                        if (!keyboard) ...[const SizedBox(height: 24), AuthReveal(index: i++, child: _button)],
+                        for (final c in footer) AuthReveal(index: i++, child: c),
+                      ]),
+                    ),
+                  ),
+                  if (keyboard)
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: studioColor,
+                        border: Border(top: BorderSide(color: AppColors.border)),
+                      ),
+                      child: Padding(padding: const EdgeInsets.fromLTRB(authSide, 8, authSide, 8), child: _button),
+                    ),
                 ]),
               ),
             ),
-            if (keyboard)
-              DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: studioColor,
-                  border: Border(top: BorderSide(color: AppColors.border)),
-                ),
-                child: Padding(padding: const EdgeInsets.fromLTRB(authSide, 8, authSide, 8), child: _button),
-              ),
-          ]),
+          ),
         ),
       ),
     );
   }
 }
 
-/// The steps of a page (Create account, Reset password): the new step crossfades in, sliding a little from
-/// the side it comes from (only the crossfade with reduced motion).
-class AuthSteps extends StatefulWidget {
+class _KeyboardScope extends InheritedWidget {
+  const _KeyboardScope({required this.open, required super.child});
+
+  final bool open;
+
+  @override
+  bool updateShouldNotify(_KeyboardScope old) => old.open != open;
+}
+
+/// The steps of a page (Create account, Reset password): the next step's form crossfades in (220 ms, 150 ms
+/// with reduced motion), like the words of the hero.
+class AuthSteps extends StatelessWidget {
   const AuthSteps({super.key, required this.step, required this.child});
 
   final int step;
   final Widget child;
 
   @override
-  State<AuthSteps> createState() => _AuthStepsState();
-}
-
-class _AuthStepsState extends State<AuthSteps> {
-  late int _from = widget.step;
-
-  @override
-  void didUpdateWidget(AuthSteps oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.step != widget.step) _from = oldWidget.step;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final step = widget.step;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Motion.decelerate,
-      switchOutCurve: Motion.accelerate,
+      duration: reduced ? Motion.authReduced : Motion.authStep,
+      switchInCurve: Motion.standard,
+      switchOutCurve: Motion.standard,
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topCenter,
         children: [...previous, if (current != null) current],
       ),
-      transitionBuilder: (child, animation) {
-        final fade = FadeTransition(opacity: animation, child: child);
-        if (reduced) return fade;
-        final k = (child.key as ValueKey<int>).value;
-        // the incoming step enters from the side it comes from; the outgoing one leaves the other way
-        final dx = k == step ? (step > _from ? 0.06 : -0.06) : (step > k ? -0.06 : 0.06);
-        return SlideTransition(
-          position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(animation),
-          child: fade,
-        );
-      },
-      child: KeyedSubtree(key: ValueKey(step), child: widget.child),
+      child: KeyedSubtree(key: ValueKey(step), child: child),
     );
   }
 }
 
-/// Small line above a title ("Step 1 of 2").
-class AuthStep extends StatelessWidget {
-  const AuthStep(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(text, style: AuthText.step));
-}
-
-/// Page title (28/34) and its line below (15/22, muted).
-class AuthTitle extends StatelessWidget {
-  const AuthTitle(this.title, this.subtitle, {super.key});
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Semantics(header: true, child: Text(title, style: AuthText.title)),
-      if (subtitle != null) ...[const SizedBox(height: 8), Text(subtitle!, style: AuthText.subtitle)],
-    ]);
-  }
-}
-
+// ------------------------------------------------------------------ fields
 /// Error line under a field: an icon and the words (never colour alone).
 class AuthError extends StatelessWidget {
   const AuthError(this.text, {super.key});
@@ -244,7 +741,7 @@ class AuthError extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Padding(
-          padding: EdgeInsets.only(top: 1),
+          padding: EdgeInsets.only(top: 2),
           child: ExcludeSemantics(child: AppIcon('alert', color: AppColors.danger, size: 14)),
         ),
         const SizedBox(width: 6),
@@ -254,9 +751,19 @@ class AuthError extends StatelessWidget {
   }
 }
 
-/// A form field of the auth pages: the label above (13 semibold), a 52 dp white input with a 1 dp hairline
-/// (2 dp accent while focused, red with an error), a muted icon on the left, and the error or a helper
-/// below. [onBlur] runs when the focus leaves it.
+/// A link at the end of a field's label row ("Forgot password?"): its words sit on the label line and on
+/// the right margin; its target is 48 dp high, reaching up into the gap above the field.
+class AuthFieldAction {
+  const AuthFieldAction(this.text, {required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+}
+
+/// A form field of the auth pages: the label above (15/20 semibold, with an optional [action] at its end), a
+/// 56 dp white input with a clear 1 dp border (2 dp accent while focused, red with an error), a muted 22 dp
+/// icon on the left, and the error or a helper below. [onBlur] runs when the focus leaves it. [gapAbove] is
+/// the space above the field, part of the field so that the action's target can use it.
 class AuthField extends StatefulWidget {
   const AuthField({
     super.key,
@@ -274,11 +781,13 @@ class AuthField extends StatefulWidget {
     this.inputFormatters,
     this.obscure = false,
     this.trailing,
+    this.action,
+    this.gapAbove = 0,
     this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
     this.onBlur,
-  });
+  }) : assert(action == null || gapAbove >= 20, 'the action target needs 20 dp above the label');
 
   final String label;
   final TextEditingController controller;
@@ -296,10 +805,14 @@ class AuthField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final bool obscure;
   final Widget? trailing;
+  final AuthFieldAction? action;
+  final double gapAbove;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onBlur;
+
+  static const height = 56.0;
 
   @override
   State<AuthField> createState() => _AuthFieldState();
@@ -343,12 +856,22 @@ class _AuthFieldState extends State<AuthField> {
     final w = widget;
     final hasError = w.error != null;
     OutlineInputBorder border(Color c, double width) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: c, width: width),
         );
+    Widget head = Padding(
+      padding: EdgeInsets.only(top: w.gapAbove, bottom: 8),
+      child: ExcludeSemantics(child: Text(w.label, style: AuthText.label)),
+    );
+    final action = w.action;
+    if (action != null) {
+      head = Stack(children: [
+        head,
+        Positioned(top: 0, bottom: 0, right: 0, child: _LabelLink(action)),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ExcludeSemantics(child: Text(w.label, style: AuthText.label)),
-      const SizedBox(height: 8),
+      head,
       Semantics(
         label: w.label,
         child: TextField(
@@ -367,31 +890,62 @@ class _AuthFieldState extends State<AuthField> {
           onSubmitted: w.onSubmitted,
           style: AuthText.input,
           cursorColor: AppColors.accent,
-          // the focused field scrolls clear of the button kept above the keyboard
-          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+          // the focused field scrolls clear of the button kept above the keyboard, with its label in view
+          scrollPadding: const EdgeInsets.fromLTRB(20, 40, 20, 100),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
             fillColor: AppColors.surface,
             hintText: w.hint,
             hintStyle: AuthText.hint,
-            constraints: const BoxConstraints(minHeight: 52),
-            contentPadding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
+            constraints: const BoxConstraints(minHeight: AuthField.height),
+            contentPadding: const EdgeInsets.fromLTRB(0, 17, 16, 17),
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 16, right: 12),
-              child: ExcludeSemantics(child: AppIcon(w.icon, color: AppColors.muted, size: 18)),
+              child: ExcludeSemantics(child: AppIcon(w.icon, color: AppColors.muted, size: 22)),
             ),
             prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
             suffixIcon: w.trailing,
             suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-            enabledBorder: border(hasError ? AppColors.danger : AppColors.border, hasError ? 1.5 : 1),
+            enabledBorder: border(hasError ? AppColors.danger : AppColors.fieldBorder, hasError ? 1.5 : 1),
             focusedBorder: border(hasError ? AppColors.danger : AppColors.accent, 2),
-            border: border(AppColors.border, 1),
+            border: border(AppColors.fieldBorder, 1),
           ),
         ),
       ),
       if (hasError) AuthError(w.error!) else if (w.helper != null) w.helper!,
     ]);
+  }
+}
+
+/// The label-row link of an [AuthField]: 48 dp high, the words at its foot on the label line.
+class _LabelLink extends StatelessWidget {
+  const _LabelLink(this.action);
+
+  final AuthFieldAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: action.text,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: action.onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12, bottom: 8),
+            child: Align(
+              alignment: Alignment.bottomRight,
+              widthFactor: 1,
+              child: Text(action.text, style: AuthText.link),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -416,9 +970,9 @@ class PasswordToggle extends StatelessWidget {
           onTap: onTap,
           radius: 22,
           child: SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(child: AppIcon(hidden ? 'eye' : 'eyeOff', color: AppColors.muted, size: 20)),
+            width: 52,
+            height: 52,
+            child: Center(child: AppIcon(hidden ? 'eye' : 'eyeOff', color: AppColors.muted, size: 22)),
           ),
         ),
       ),
@@ -450,7 +1004,7 @@ class PasswordMeter extends StatelessWidget {
     final n = filled(length);
     final fill = done ? AppColors.success : AppColors.accent;
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ExcludeSemantics(
           child: Row(children: [
@@ -559,11 +1113,12 @@ class AuthSwitch extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ guide
-/// The guide mascot under the header with a short balloon to its right, as on the welcome screen. It
-/// flies in from the welcome stage (or the auth page before) as a Hero. While a password field has the
-/// focus its visor comes down ("I'm not looking"). The row keeps the height of the tallest balloon in
-/// [lines], so the form below never moves when the sentence changes. Decorative for screen readers: what
-/// it says is on the page too.
+/// The guide mascot, the welcome screen's character. By default a row: the mascot (56 dp) with a short
+/// balloon to its right ([balloon]); with `balloon: false` only the mascot, for a panel that shows the words
+/// itself ([shownLine] and [AuthGuideState.balloonValue] still follow what it says). It flies in from the
+/// welcome stage as a Hero (between auth pages it crossfades with the form). While a password field has the focus its visor comes
+/// down ("I'm not looking"). The row keeps the height of the tallest balloon in [lines], so the form below
+/// never moves when the sentence changes. Decorative for screen readers: what it says is on the page too.
 class AuthGuide extends StatefulWidget {
   const AuthGuide({
     super.key,
@@ -571,6 +1126,8 @@ class AuthGuide extends StatefulWidget {
     required this.line,
     this.visor = false,
     this.lines = const [],
+    this.size = mascotWidth,
+    this.balloon = true,
   });
 
   final MascotMood mood;
@@ -579,6 +1136,10 @@ class AuthGuide extends StatefulWidget {
 
   /// Every sentence the page may show (for the row height).
   final List<String> lines;
+
+  /// Width of the mascot.
+  final double size;
+  final bool balloon;
 
   static const visorLine = "Visor down. I'm not looking.";
   static const mascotWidth = 56.0;
@@ -608,17 +1169,18 @@ class AuthGuideState extends State<AuthGuide> with TickerProviderStateMixin {
 
   String get _say => widget.visor ? AuthGuide.visorLine : widget.line;
 
-  /// The sentence in the balloon now (tests).
-  @visibleForTesting
+  /// The sentence in the balloon now (tests, and the panel that shows it).
   String get shownLine => _shown;
 
   /// How far the visor is down (tests).
   @visibleForTesting
   double get visorValue => _visor.value;
 
-  /// Balloon opacity (tests).
-  @visibleForTesting
+  /// Balloon opacity: the words are shown once the guide has landed (also the panel's status line).
   double get balloonValue => _balloon.value;
+
+  /// Notifies on every change of the shown line or its opacity (for a panel that shows the words).
+  Listenable get speech => _balloon;
 
   @override
   void didChangeDependencies() {
@@ -731,77 +1293,207 @@ class AuthGuideState extends State<AuthGuide> with TickerProviderStateMixin {
     return math.sin(math.pi * t / total) * (0.5 - 0.5 * math.cos(2 * math.pi * Motion.talkHz * t));
   }
 
-  static GuideLine _line(String s) => GuideLine([GuideRun(s)]);
+  /// Balloon size for [s] at the current text scale, at most [maxWidth] wide.
+  static Size _size(String s, TextScaler scaler, double maxWidth) {
+    final tp = _AuthBalloonPainter.text(s, scaler, 1)..layout(maxWidth: math.max(40, maxWidth - 2 * GuideMetrics.padH));
+    return Size(tp.width.ceilToDouble() + 2 * GuideMetrics.padH, tp.height + 2 * GuideMetrics.padV);
+  }
 
-  /// Balloon size for [s] at the current text scale.
-  static Size _size(String s, TextScaler scaler) => GuideBalloon.measure(_line(s), scaler);
+  Widget _figure(double mw, double mh, bool reduced) {
+    final blink = reduced ? 0.0 : math.sin(math.pi * _blink.value);
+    return SizedBox(
+      width: mw,
+      height: mh,
+      child: GuideHero(
+        // between two auth pages the guide crossfades with the form (only the welcome screen hands it over)
+        enabled: !reduced && !AuthRoute.between(context),
+        figure: GuideFigure(
+          assets: _assets,
+          mood: widget.mood,
+          from: _fromMood,
+          moodT: _mood.value,
+          blink: blink,
+          talk: _talkValue,
+          visor: _visor.value,
+          visorFade: reduced,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    const mw = AuthGuide.mascotWidth;
-    const mh = mw * mascotAspect;
-    const faceY = mh * 0.58;
-    const left = mw + 10;
-    double topFor(Size s) => math.max(0.0, faceY - s.height / 2);
-    var height = mh;
-    for (final s in {...widget.lines, widget.line, AuthGuide.visorLine}) {
-      final b = _size(s, scaler);
-      height = math.max(height, topFor(b) + b.height);
-    }
+    final mw = widget.size;
+    final mh = mw * mascotAspect;
+    final faceY = mh * 0.58;
+    final left = mw + 10;
     final reduced = _reduced;
+    final ticks = Listenable.merge([_mood, _visor, _balloon, _talk, _blink]);
+    if (!widget.balloon) {
+      return ExcludeSemantics(
+        child: AnimatedBuilder(animation: ticks, builder: (context, _) => _figure(mw, mh, reduced)),
+      );
+    }
     return ExcludeSemantics(
-      child: SizedBox(
-        height: height,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_mood, _visor, _balloon, _talk, _blink]),
-          builder: (context, _) {
-            final b = _size(_shown, scaler);
-            final top = topFor(b);
-            final grow = reduced ? 1.0 : 0.92 + 0.08 * _balloon.value;
-            final blink = reduced ? 0.0 : math.sin(math.pi * _blink.value);
-            return Stack(clipBehavior: Clip.none, children: [
-              Positioned(
-                left: 0,
-                top: 0,
-                width: mw,
-                height: mh,
-                child: GuideHero(
-                  enabled: !reduced,
-                  figure: GuideFigure(
-                    assets: _assets,
-                    mood: widget.mood,
-                    from: _fromMood,
-                    moodT: _mood.value,
-                    blink: blink,
-                    talk: _talkValue,
-                    visor: _visor.value,
-                    visorFade: reduced,
-                  ),
-                ),
-              ),
-              if (_balloon.value > 0.01)
-                Positioned(
-                  left: left,
-                  top: top,
-                  width: b.width,
-                  height: b.height,
-                  child: Transform.scale(
-                    scale: grow,
-                    alignment: Alignment(-1, ((faceY - top) / b.height * 2 - 1).clamp(-1.0, 1.0)),
-                    child: CustomPaint(
-                      painter: GuideBalloonPainter(
-                        line: _line(_shown),
-                        scaler: scaler,
-                        tailRight: false,
-                        tip: Offset(mw - mw * 0.08 - left, faceY - top),
-                        alpha: _balloon.value,
+      child: LayoutBuilder(builder: (context, c) {
+        final maxW = c.maxWidth - left;
+        double topFor(Size s) => math.max(0.0, faceY - s.height / 2);
+        var height = mh;
+        for (final s in {...widget.lines, widget.line, AuthGuide.visorLine}) {
+          final b = _size(s, scaler, maxW);
+          height = math.max(height, topFor(b) + b.height);
+        }
+        return SizedBox(
+          height: height,
+          child: AnimatedBuilder(
+            animation: ticks,
+            builder: (context, _) {
+              final b = _size(_shown, scaler, maxW);
+              final top = topFor(b);
+              final grow = reduced ? 1.0 : 0.92 + 0.08 * _balloon.value;
+              return Stack(clipBehavior: Clip.none, children: [
+                Positioned(left: 0, top: 0, width: mw, height: mh, child: _figure(mw, mh, reduced)),
+                if (_balloon.value > 0.01)
+                  Positioned(
+                    left: left,
+                    top: top,
+                    width: b.width,
+                    height: b.height,
+                    child: Transform.scale(
+                      scale: grow,
+                      alignment: Alignment(-1, ((faceY - top) / b.height * 2 - 1).clamp(-1.0, 1.0)),
+                      child: CustomPaint(
+                        painter: _AuthBalloonPainter(
+                          line: _shown,
+                          scaler: scaler,
+                          tip: Offset(mw - mw * 0.08 - left, faceY - top),
+                          alpha: _balloon.value,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ]);
-          },
+              ]);
+            },
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// The welcome screen's balloon (white, hairline border, radius 14, a tail toward the mascot) with the auth
+/// pages' larger words (16/22 semibold).
+class _AuthBalloonPainter extends CustomPainter {
+  _AuthBalloonPainter({required this.line, required this.scaler, required this.tip, required this.alpha});
+
+  final String line;
+  final TextScaler scaler;
+
+  /// Tail tip in the painter's coordinates (beside the balloon, at the mascot).
+  final Offset tip;
+  final double alpha;
+
+  static TextPainter text(String s, TextScaler scaler, double alpha) => TextPainter(
+        text: TextSpan(text: s, style: AuthText.guide.copyWith(color: AppColors.text.withValues(alpha: alpha))),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        textWidthBasis: TextWidthBasis.longestLine,
+      );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (alpha <= 0.01) return;
+    final r = Offset.zero & size;
+    final path = GuideBalloon.outline(r, tailRight: false, tip: tip);
+    canvas.drawPath(path.shift(const Offset(0, 1.5)), Paint()..color = AppColors.text.withValues(alpha: 0.035 * alpha));
+    canvas.drawPath(path, Paint()..color = AppColors.surface.withValues(alpha: alpha));
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = AppColors.border.withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
+    final tp = text(line, scaler, alpha)..layout(maxWidth: size.width - 2 * GuideMetrics.padH + 0.5);
+    tp.paint(canvas, const Offset(GuideMetrics.padH, GuideMetrics.padV));
+  }
+
+  @override
+  bool shouldRepaint(_AuthBalloonPainter old) =>
+      old.line != line || old.scaler != scaler || old.tip != tip || old.alpha != alpha;
+}
+
+// ------------------------------------------------------------------ segmented control
+/// A row of joined segments (52 dp high, 1 dp border, radius 14). The selected one has a peach background
+/// and an orange check before its label.
+class AuthSegments<T> extends StatelessWidget {
+  const AuthSegments({
+    super.key,
+    required this.values,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.semanticLabel,
+  });
+
+  final List<T> values;
+  final String Function(T) label;
+  final T? selected;
+  final ValueChanged<T> onTap;
+
+  /// What a screen reader says for a segment (its label by default).
+  final String Function(T)? semanticLabel;
+
+  static const height = 52.0;
+  static const selectedColor = Color(0xFFFADFD1);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.fieldBorder),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < values.length; i++) ...[
+            if (i > 0) const ColoredBox(color: AppColors.fieldBorder, child: SizedBox(width: 1)),
+            Expanded(child: _segment(values[i])),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _segment(T v) {
+    final on = v == selected;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: semanticLabel?.call(v) ?? label(v),
+      excludeSemantics: true,
+      child: Material(
+        color: on ? selectedColor : AppColors.surface,
+        child: InkWell(
+          onTap: () => onTap(v),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (on) ...[
+                    const AppIcon('check', color: AppColors.accent, size: 18),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(label(v), style: sans(15, FontWeight.w600, AppColors.text, 20 / 15)),
+                ]),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -864,7 +1556,7 @@ class _CodeBoxesState extends State<CodeBoxes> {
     final code = widget.controller.text;
     final focused = _focus.hasFocus;
     return SizedBox(
-      height: 56,
+      height: AuthField.height,
       child: Stack(children: [
         ExcludeSemantics(
           child: Row(children: [
@@ -874,20 +1566,19 @@ class _CodeBoxesState extends State<CodeBoxes> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: widget.hasError
                           ? AppColors.danger
                           : (focused && i == math.min(code.length, CodeBoxes.length - 1)
                               ? AppColors.accent
-                              : AppColors.border),
-                      width: widget.hasError
-                          ? 1.5
-                          : (focused && i == math.min(code.length, CodeBoxes.length - 1) ? 2 : 1),
+                              : AppColors.fieldBorder),
+                      width:
+                          widget.hasError ? 1.5 : (focused && i == math.min(code.length, CodeBoxes.length - 1) ? 2 : 1),
                     ),
                   ),
                   child: Center(
-                    child: Text(i < code.length ? code[i] : '', style: mono(22, FontWeight.w500, AppColors.text)),
+                    child: Text(i < code.length ? code[i] : '', style: mono(24, FontWeight.w500, AppColors.text)),
                   ),
                 ),
               ),
@@ -911,8 +1602,9 @@ class _CodeBoxesState extends State<CodeBoxes> {
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
               showCursor: false,
-              // the boxes, the demo hint and Resend code scroll clear of the button above the keyboard
-              scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
+              // the boxes, the demo hint and Resend code scroll clear of the button above the keyboard; the
+              // "Code" label and the email above it stay in view under the folded band
+              scrollPadding: const EdgeInsets.fromLTRB(20, 48, 20, 150),
               // fills the boxes, so a tap on any of them lands in the field
               expands: true,
               maxLines: null,
@@ -946,12 +1638,12 @@ class DemoCodeHint extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Text.rich(TextSpan(children: [
         TextSpan(text: 'Demo code: ', style: AuthText.helper),
-        TextSpan(text: code, style: mono(12, FontWeight.w500, AppColors.text, 16 / 12)),
+        TextSpan(text: code, style: mono(13, FontWeight.w500, AppColors.text, 18 / 13)),
       ])),
     );
   }
 }
 
-/// A banner over the form (success or error), as the rest of the app shows them.
-Widget authBanner(String text, {bool error = false}) =>
-    Padding(padding: const EdgeInsets.only(bottom: 16), child: error ? ErrorBanner(text) : SuccessBanner(text));
+/// A banner under the hairline, over the form (success or error), as the rest of the app shows them.
+Widget authBanner(String text, {bool error = false, Key? key}) => Padding(
+    key: key, padding: const EdgeInsets.only(bottom: 16), child: error ? ErrorBanner(text) : SuccessBanner(text));

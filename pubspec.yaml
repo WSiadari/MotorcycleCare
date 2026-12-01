@@ -30,4 +30,5 @@ flutter:
     - assets/welcome/
     - assets/welcome/mascot/
     - assets/brand/
+    - assets/auth/
     - assets/fonts/
