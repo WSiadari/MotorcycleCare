@@ -1840,6 +1840,20 @@
         <mxCell id="continue" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EAF1F8;strokeColor=#4F81BD;fontColor=#17365D;fontStyle=1;fontSize=10;align=center;verticalAlign=middle;" value="Continue Monitoring" vertex="1">
           <mxGeometry height="30" width="126" x="57" y="2037" as="geometry" />
         </mxCell>
+        <mxCell id="recordq" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6A329;fontColor=#17365D;fontStyle=1;fontSize=10;align=center;verticalAlign=middle;" value="Record a service?" vertex="1">
+          <mxGeometry height="47" width="180" x="30" y="1950" as="geometry" />
+        </mxCell>
+        <mxCell id="o_recordq_no" edge="1" parent="1" source="recordq" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="continue" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o_recordq_yes" edge="1" parent="1" source="recordq" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="record" value="Yes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="470" y="1973.5" />
+              <mxPoint x="470" y="2152" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
         <mxCell id="reminder" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EAF1F8;strokeColor=#4F81BD;fontColor=#17365D;fontStyle=1;fontSize=10;align=center;verticalAlign=middle;" value="Receive Maintenance&lt;br&gt;Reminder (list)" vertex="1">
           <mxGeometry height="30" width="132" x="511" y="2037" as="geometry" />
         </mxCell>
@@ -2059,7 +2073,7 @@
           <mxGeometry relative="1" x="0.1511" as="geometry">
             </mxGeometry>
         </mxCell>
-        <mxCell id="e41" edge="1" parent="1" source="due" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="continue" value="No">
+        <mxCell id="e41" edge="1" parent="1" source="due" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="recordq" value="No">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e42" edge="1" parent="1" source="due" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;" target="savereminder" value="Yes">

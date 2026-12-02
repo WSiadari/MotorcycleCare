@@ -11,6 +11,9 @@ class AppColors {
 
   /// Border of the auth pages' input fields (clearly visible on white and on the studio background).
   static const fieldBorder = Color(0xFFCFC3B5);
+
+  /// Border of the owner dashboard's cards.
+  static const cardBorder = Color(0xFFE5DACE);
   static const text = Color(0xFF1E1A17);
   static const muted = Color(0xFF6F6862);
 
@@ -29,6 +32,10 @@ class AppColors {
   static const warn = Color(0xFFA86A16);
   static const warnText = Color(0xFFA4521C);
   static const warnSoft = Color(0xFFFBF0CC);
+
+  /// Due soon on the owner dashboard, for the status line and its text alike: amber, apart from the orange
+  /// of the links (5.9:1 on white).
+  static const warnStrong = Color(0xFF8A5A00);
 
   static const success = Color(0xFF2F8A40);
   static const successText = Color(0xFF2A7337);

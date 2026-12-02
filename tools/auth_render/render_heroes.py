@@ -1,12 +1,15 @@
-"""Realistic hero render of the welcome bike for the auth pages (Log in, Create account, Reset password).
+"""Realistic renders of the welcome bike for the auth pages and the owner dashboard.
 
-One image serves every auth page: the whole bike, 3/4 front-left (close-ups of single parts were hard to
-recognise as a motorcycle at this size). The pages share it as a Hero, so it stays still between them.
+* auth_login: one image for every auth page (Log in, Create account, Reset password): the whole bike, 3/4
+  front-left (close-ups of single parts were hard to recognise as a motorcycle at this size). The pages share
+  it as a Hero, so it stays still between them. No floor shadow: the hero's hairline cuts the bike.
+* bike_sport: the same camera for the owner dashboard (assets/bikes/sport.webp, picked by the catalog's
+  motorcycle type). Nothing cuts the bike there, so it gets a soft contact shadow under the tyres.
 
 Same working scene, lookdev (B2) and high-key studio as the welcome figure, with a camera of its own. The
-floor still bounces light but is not seen (no floor shadow: the hero's hairline cuts the bike). To keep the
-bike from competing with the form, these renders only get a lower-contrast look, a little more exposure and
-a soft fill from the camera; the welcome lookdev itself is untouched.
+floor still bounces light; the camera sees it only in the shadow pass. To keep the bike from competing with
+the words around it, these renders only get a lower-contrast look, a little more exposure and a soft fill
+from the camera; the welcome lookdev itself is untouched.
 
 Two halves in one file:
 
@@ -15,7 +18,7 @@ Two halves in one file:
 
       python tools/auth_render/render_heroes.py --preview --blender "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
       python tools/auth_render/render_heroes.py --final   --blender "..."
-      options: --only auth_login   --export-only (reuse the render already made)
+      options: --only auth_login,bike_sport   --export-only (reuse the render already made)
 
 * Run inside Blender (started by the driver):
 
@@ -37,12 +40,10 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 WELCOME_TOOLS = os.path.join(ROOT, 'tools', 'welcome_render')
 BLEND = os.path.join(ROOT, 'design_source', 'blender', 'motorcyclecare_hero.blend')
 RENDER_DIR = os.path.join(ROOT, 'design_source', 'renders', 'auth')
-ASSET_DIR = os.path.join(ROOT, 'assets', 'auth')
+ASSETS = os.path.join(ROOT, 'assets')
 SHEET = os.path.join(ROOT, '.review', 'auth_render_sheet.png')
 DEFAULT_BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 
-# Asset size in dp; exported at 2.0x and 3.0x.
-SIZE_DP = (240, 230)
 STUDIO = (0xF3, 0xEE, 0xE8)
 WEBP = dict(quality=88, alpha_quality=100, method=6)
 LOOKDEV = 'B2'
@@ -53,29 +54,49 @@ QUALITY = {
     'final': dict(scale=3, samples=384, threshold=0.008),
 }
 
+# Budgets per asset folder (and at most 200 KB per file).
+BUDGETS = {'auth': 1.4 * 1024 * 1024, 'bikes': 1024 * 1024}
+
 # Softer than the welcome figure (which uses AgX 'Medium High Contrast'): highlights stay off white,
 # shadows off black.
 LOOKS = ('AgX - Base Contrast', 'Base Contrast', 'None')
 EXPOSURE = 0.08
 FILL_PER_M2 = 4.0  # camera fill, W per square metre of camera distance
 
-# Where the hero shows the image: the text column takes the left 55 % of the screen, so only the image's left
-# part is in view (VISIBLE_W of its width); the rest runs off the right edge of the screen. The image also
-# reaches BELOW_HAIRLINE of its height under the hero's bottom hairline. lib/screens/auth/auth_kit.dart
-# (AuthHero.visibleShare, belowHairline) places it the same way.
+# Where a hero shows the image: the text column takes the left of the screen, so only the image's left part
+# is in view (VISIBLE_W of its width); the rest runs off the right edge of the screen. On the auth pages the
+# image also reaches BELOW_HAIRLINE of its height under the hero's bottom hairline.
+# lib/screens/auth/auth_kit.dart (AuthHero) and lib/screens/owner/bike_art.dart (BikeArt) place it the same way.
 VISIBLE_W = 0.67
 BELOW_HAIRLINE = 0.07
+
+# Contact shadow (bike_sport): the shadow pass is kept only within SHADOW_REACH (share of the image height)
+# under the bike's silhouette, softened, faded at the image edges and lightened to SHADOW_STRENGTH, so it
+# reads as the bike standing on the studio floor, not as a grey band.
+SHADOW_STRENGTH = 0.6
+SHADOW_REACH = 0.05
+SHADOW_SOFTEN = 0.012
+SHADOW_FEATHER = 0.04  # share of the image width faded out at each edge
 
 # Camera shots. The camera sits on the bike's left side (+X); yaw > 0 turns it toward the front (-Y), elev lifts
 # it. 'place' frames the subject's projection in the normalized image (0..1, y up): its left edge at `left`, its
 # lowest point at `bottom` (just under the hairline, so the front wheel stands on it), at most `top` high and
-# reaching at most `right` (beyond VISIBLE_W it is cut by the screen edge).
+# reaching at most `right` (beyond VISIBLE_W it is cut by the screen edge). 'asset' is the folder under assets/
+# and the file name; 'size_dp' the image size in dp (exported at 2.0x and 3.0x).
+_WHOLE_BIKE = dict(target=(0.0, -0.3, 0.62), yaw=45, elev=10, lens=70, subject=None,
+                   place=dict(left=0.04, bottom=0.055, top=0.9, right=1.2))
 SHOTS = {
     'auth_login': dict(
+        _WHOLE_BIKE,
         label='Whole bike, 3/4 front-left (every auth page)',
-        target=(0.0, -0.3, 0.62), yaw=45, elev=10, lens=70,
-        subject=None,
-        place=dict(left=0.04, bottom=0.055, top=0.9, right=1.2),
+        asset=('auth', 'auth_login'), size_dp=(240, 230), shadow=False,
+    ),
+    'bike_sport': dict(
+        _WHOLE_BIKE,
+        # a little more floor under the front tyre for the shadow
+        place=dict(_WHOLE_BIKE['place'], bottom=0.09),
+        label='Same camera, contact shadow (dashboard, sport)',
+        asset=('bikes', 'sport'), size_dp=(270, 259), shadow=True,
     ),
 }
 
@@ -91,9 +112,16 @@ def shot_names(only):
     return names
 
 
-def pixel_size(quality):
+def pixel_size(quality, name):
     s = QUALITY[quality]['scale']
-    return round(SIZE_DP[0] * s), round(SIZE_DP[1] * s)
+    w, h = SHOTS[name]['size_dp']
+    return round(w * s), round(h * s)
+
+
+def asset_paths(name):
+    """{scale: path} of a shot's exported WebP files."""
+    folder, file = SHOTS[name]['asset']
+    return {2: os.path.join(ASSETS, folder, f'{file}.webp'), 3: os.path.join(ASSETS, folder, '3.0x', f'{file}.webp')}
 
 
 # ============================================================================================== Blender side
@@ -114,12 +142,11 @@ def blender_main(argv):
     quality = arg('--quality', 'preview')
     out_dir = arg('--out')
     q = QUALITY[quality]
-    w, h = pixel_size(quality)
+    w, h = pixel_size(quality, names[0])
     os.makedirs(out_dir, exist_ok=True)
 
     # the welcome render settings (Cycles GPU, AgX, film transparent, denoise), then the auth adjustments
     sc = studio.setup_render('CYCLES', preview=quality == 'preview', width=w)
-    sc.render.resolution_x, sc.render.resolution_y = w, h
     for look in LOOKS:
         try:
             sc.view_settings.look = look
@@ -141,7 +168,7 @@ def blender_main(argv):
         o.is_holdout = False
     floor = bpy.data.objects['ShadowCatcher']
     floor.hide_render = False
-    floor.visible_camera = False  # it bounces light; no floor shadow (the hairline cuts the bike)
+    floor.visible_camera = False  # it bounces light; the camera sees it only in the shadow pass
 
     # checks at the source: every surface has a lookdev material, nothing carries text or a logo
     bad = sorted({(o['part'], s.material.name if s.material else None)
@@ -170,6 +197,8 @@ def blender_main(argv):
     times = {}
     for name in names:
         shot = SHOTS[name]
+        w, h = pixel_size(quality, name)
+        sc.render.resolution_x, sc.render.resolution_y = w, h
         cam_data.lens = shot['lens']
         cam_data.shift_x = cam_data.shift_y = 0
         target = Vector(shot['target'])
@@ -217,6 +246,16 @@ def blender_main(argv):
         sc.render.filepath = os.path.join(out_dir, f'{name}.png')
         t = time.time()
         bpy.ops.render.render(write_still=True)
+        if shot['shadow']:
+            # shadow pass: the bike still casts shadows and bounces light but is not seen; the floor is
+            for o in meshes:
+                o.visible_camera = False
+            floor.visible_camera = True
+            sc.render.filepath = os.path.join(out_dir, f'{name}_shadow.png')
+            bpy.ops.render.render(write_still=True)
+            for o in meshes:
+                o.visible_camera = True
+            floor.visible_camera = False
         times[name] = round(time.time() - t, 1)
         print(f'RENDERED {name} in {times[name]} s')
     print('RENDER_TIMES ' + json.dumps(times))
@@ -254,8 +293,32 @@ def _resize_rgba(Image, img, size):
     return img.convert('RGBa').resize(size, Image.LANCZOS).convert('RGBA')
 
 
+def _smooth(np, e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def contact_shadow(np, bike_alpha, shadow_alpha):
+    """The shadow pass's alpha, kept only just under the bike (its silhouette smeared a little downward and
+    blurred) and faded at the image edges: the broad shadow of the overhead softbox goes."""
+    from PIL import Image, ImageFilter
+    h, w = bike_alpha.shape
+    solid = (bike_alpha > 0.5).astype(np.float64)
+    reach = max(1, round(SHADOW_REACH * h))
+    smear = solid.copy()
+    for dy in range(1, reach + 1):
+        smear[dy:] = np.maximum(smear[dy:], solid[:-dy] * (1 - dy / (reach + 1)))
+    img = Image.fromarray(np.round(smear * 255).astype(np.uint8))
+    near = np.asarray(img.filter(ImageFilter.GaussianBlur(SHADOW_SOFTEN * h))).astype(np.float64) / 255
+    yy = np.arange(h, dtype=np.float64)[:, None]
+    xx = np.arange(w, dtype=np.float64)[None, :]
+    edge = _smooth(np, 0, SHADOW_FEATHER * w, np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)))
+    return np.clip(shadow_alpha * near * edge * SHADOW_STRENGTH, 0, 1)
+
+
 def finish(name, quality, out_dir):
-    """Cleans the render's alpha, then sizes it for 3.0x and 2.0x. Returns {scale: RGBA image}."""
+    """Cleans the render's alpha, puts the bike over its contact shadow (shots with one), then sizes it for
+    3.0x and 2.0x. Returns {scale: RGBA image}."""
     np, Image = _np()
     from PIL import ImageFilter
     a = np.asarray(Image.open(os.path.join(out_dir, f'{name}.png')).convert('RGBA')).astype(np.float64)
@@ -265,41 +328,58 @@ def finish(name, quality, out_dir):
     # soft edge always has a solid pixel within 2 px
     near = np.asarray(Image.fromarray(np.round(alpha * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)))
     alpha[(alpha < 0.3) & (near < 0.5 * 255)] = 0
-    a[..., 3] = alpha * 255
+    rgb = a[..., :3]
+    if SHOTS[name]['shadow']:
+        sh = np.asarray(Image.open(os.path.join(out_dir, f'{name}_shadow.png')).convert('RGBA')).astype(np.float64)
+        shadow = contact_shadow(np, alpha, sh[..., 3] / 255)
+        # the bike over a black shadow, back to straight alpha
+        out_a = alpha + shadow * (1 - alpha)
+        rgb = rgb * (alpha / np.maximum(out_a, 1e-6))[..., None]
+        alpha = out_a
+        alpha[alpha < 2 / 255] = 0
+    a = np.dstack([rgb, alpha * 255])
     a[alpha <= 0, :3] = 0
     src = Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.uint8), 'RGBA')
     out = {}
+    w, h = SHOTS[name]['size_dp']
     for s in (3, 2):
-        size = (SIZE_DP[0] * s, SIZE_DP[1] * s)
+        size = (w * s, h * s)
         out[s] = src if src.size == size else _resize_rgba(Image, src, size)
     return out
 
 
 def export(name, images):
-    os.makedirs(os.path.join(ASSET_DIR, '3.0x'), exist_ok=True)
+    paths = asset_paths(name)
     sizes = {}
     for s, img in images.items():
-        path = os.path.join(ASSET_DIR, '3.0x', f'{name}.webp') if s == 3 else os.path.join(ASSET_DIR, f'{name}.webp')
-        img.save(path, 'WEBP', **WEBP)
-        sizes[s] = os.path.getsize(path)
+        os.makedirs(os.path.dirname(paths[s]), exist_ok=True)
+        img.save(paths[s], 'WEBP', **WEBP)
+        sizes[s] = os.path.getsize(paths[s])
     return sizes
 
 
 def verify(names):
-    """Budget, size, magenta (missing texture), halo and edge checks on the exported WebP files."""
+    """Budget, size, magenta (missing texture), halo and edge checks on the exported WebP files.
+    Returns ({folder: total bytes}, problems)."""
     np, Image = _np()
     problems = []
-    total = 0
-    for root, _, files in os.walk(ASSET_DIR):
-        for f in files:
-            total += os.path.getsize(os.path.join(root, f))
+    totals = {}
+    for folder, budget in BUDGETS.items():
+        total = 0
+        for root, _, files in os.walk(os.path.join(ASSETS, folder)):
+            for f in files:
+                total += os.path.getsize(os.path.join(root, f))
+        totals[folder] = total
+        if total > budget:
+            problems.append(f'assets/{folder} total {total / 1024:.0f} KB > {budget / 1024 / 1024:.1f} MB')
     for name in names:
-        for s, path in ((2, os.path.join(ASSET_DIR, f'{name}.webp')), (3, os.path.join(ASSET_DIR, '3.0x', f'{name}.webp'))):
+        shadow = SHOTS[name]['shadow']
+        for s, path in asset_paths(name).items():
             size = os.path.getsize(path)
             if size > 200 * 1024:
                 problems.append(f'{path}: {size / 1024:.0f} KB > 200 KB')
             a = np.asarray(Image.open(path).convert('RGBA')).astype(np.float64) / 255
-            want = (SIZE_DP[0] * s, SIZE_DP[1] * s)
+            want = (SHOTS[name]['size_dp'][0] * s, SHOTS[name]['size_dp'][1] * s)
             if (a.shape[1], a.shape[0]) != want:
                 problems.append(f'{path}: {a.shape[1]}x{a.shape[0]}, expected {want}')
             rgb, al = a[..., :3], a[..., 3]
@@ -318,21 +398,24 @@ def verify(names):
             halo = edge & (lum > near + 0.25)
             if edge.sum() and halo.sum() / edge.sum() > 0.01:
                 problems.append(f'{path}: light halo on {halo.sum() / edge.sum():.1%} of the edge')
-            shown = round(al.shape[0] * (1 - BELOW_HAIRLINE))  # rows above the hairline
-            if max(al[0, :].max(), al[:shown, 0].max()) > 0.02:
-                problems.append(f'{path}: the image touches its top or left edge (a hard cut inside the hero)')
-    if total > 1.4 * 1024 * 1024:
-        problems.append(f'assets/auth total {total / 1024:.0f} KB > 1.4 MB')
-    return total, problems
+            # the edges in view: top and left, and the bottom too where no hairline cuts the image
+            shown = al.shape[0] if shadow else round(al.shape[0] * (1 - BELOW_HAIRLINE))
+            seen_w = round(al.shape[1] * VISIBLE_W)
+            edges = [al[0, :seen_w].max(), al[:shown, 0].max()] + ([al[-1, :seen_w].max()] if shadow else [])
+            if max(edges) > 0.02:
+                problems.append(f'{path}: the image touches an edge that is in view (a hard cut)')
+    return totals, problems
 
 
 def contact_sheet(names, quality):
     np, Image = _np()
     from PIL import ImageDraw, ImageFont
-    w3, h3 = SIZE_DP[0] * 3, SIZE_DP[1] * 3
+    sizes = {n: (SHOTS[n]['size_dp'][0] * 3, SHOTS[n]['size_dp'][1] * 3) for n in names}
     pad, label_h = 36, 64
-    zh = h3 // 2
-    sheet = Image.new('RGB', (pad + len(names) * (w3 + pad), pad + label_h + h3 + pad + zh + pad), STUDIO)
+    th = max(h for _, h in sizes.values())
+    zh = th // 2
+    sheet = Image.new('RGB', (pad + sum(w + pad for w, _ in sizes.values()), pad + label_h + th + pad + zh + pad),
+                      STUDIO)
     draw = ImageDraw.Draw(sheet)
     try:
         font = ImageFont.truetype(os.path.join(ROOT, 'assets', 'fonts', 'PlusJakartaSans-SemiBold.ttf'), 26)
@@ -340,25 +423,29 @@ def contact_sheet(names, quality):
         font = ImageFont.load_default()
     accent = (0xE2, 0x62, 0x2B)  # AppColors.accent at 0.28 over the page: the hero disc
     peach = tuple(int(round(STUDIO[i] * 0.72 + accent[i] * 0.28)) for i in range(3))
-    for i, name in enumerate(names):
-        x = pad + i * (w3 + pad)
+    x = pad
+    for name in names:
+        w3, h3 = sizes[name]
+        shadow = SHOTS[name]['shadow']
         y = pad + label_h
         draw.text((x, pad), f'{name} ({quality})', fill=(0x1E, 0x1A, 0x17), font=font)
         draw.text((x, pad + 30), SHOTS[name]['label'], fill=(0x6F, 0x68, 0x62), font=font)
         tile = Image.new('RGB', (w3, h3), STUDIO)
         d = ImageDraw.Draw(tile)
-        r = 95 * 3  # the hero disc: centre 90 dp into the image, 100 dp down
-        cx, cy = 90 * 3, 100 * 3
+        # the hero disc: 190/232 of the image height across, centred 90/240 in and 100/230 down
+        r = 95 / 232 * h3
+        cx, cy = 90 / 240 * w3, 100 / 230 * h3
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=peach)
-        img = Image.open(os.path.join(ASSET_DIR, '3.0x', f'{name}.webp')).convert('RGBA')
+        img = Image.open(asset_paths(name)[3]).convert('RGBA')
         tile.paste(img, (0, 0), img)
-        # what the hero does not show: right of the visible share, under the hairline
+        # what the hero does not show: right of the visible share, under the hairline (auth only)
         veil = Image.new('RGBA', (w3, h3), (0, 0, 0, 0))
         vd = ImageDraw.Draw(veil)
-        vx, vy = int(w3 * VISIBLE_W), int(h3 * (1 - BELOW_HAIRLINE))
+        vx, vy = int(w3 * VISIBLE_W), h3 if shadow else int(h3 * (1 - BELOW_HAIRLINE))
         vd.rectangle((vx, 0, w3, h3), fill=STUDIO + (170,))
-        vd.rectangle((0, vy, vx, h3), fill=STUDIO + (170,))
-        vd.line((0, vy, vx, vy), fill=(0xCF, 0xC3, 0xB5, 255), width=3)
+        if not shadow:
+            vd.rectangle((0, vy, vx, h3), fill=STUDIO + (170,))
+            vd.line((0, vy, vx, vy), fill=(0xCF, 0xC3, 0xB5, 255), width=3)
         tile = Image.alpha_composite(tile.convert('RGBA'), veil).convert('RGB')
         sheet.paste(tile, (x, y))
         draw.rectangle((x, y, x + w3 - 1, y + h3 - 1), outline=(0xCF, 0xC3, 0xB5))
@@ -366,7 +453,7 @@ def contact_sheet(names, quality):
         a = np.asarray(img.convert('L')).astype(float)
         cw, ch = w3 // 4, zh // 2
         best, bx, by = -1, 0, 0
-        for yy in range(0, int(h3 * (1 - BELOW_HAIRLINE)) - ch, ch // 2):
+        for yy in range(0, vy - ch, ch // 2):
             for xx in range(0, int(w3 * VISIBLE_W) - cw, cw // 2):
                 v = a[yy:yy + ch, xx:xx + cw].std()
                 if v > best:
@@ -375,6 +462,7 @@ def contact_sheet(names, quality):
         part = img.crop((bx, by, bx + cw, by + ch))
         crop.paste(part, (0, 0), part)
         sheet.paste(crop.resize((cw * 2, ch * 2), Image.NEAREST), (x, y + h3 + pad))
+        x += w3 + pad
     os.makedirs(os.path.dirname(SHEET), exist_ok=True)
     sheet.save(SHEET)
     return SHEET
@@ -403,9 +491,10 @@ def driver_main(argv):
     for name in names:
         sizes = export(name, finish(name, quality, out_dir))
         print(f'    {name}: 2.0x {sizes[2] / 1024:.0f} KB, 3.0x {sizes[3] / 1024:.0f} KB')
-    done = [n for n in SHOTS if os.path.exists(os.path.join(ASSET_DIR, f'{n}.webp'))]
-    total, problems = verify(done)
-    print(f'assets/auth total {total / 1024:.0f} KB')
+    done = [n for n in SHOTS if all(os.path.exists(p) for p in asset_paths(n).values())]
+    totals, problems = verify(done)
+    for folder, total in totals.items():
+        print(f'assets/{folder} total {total / 1024:.0f} KB')
     for p in problems:
         print('PROBLEM', p)
     print('sheet', contact_sheet(done, quality))

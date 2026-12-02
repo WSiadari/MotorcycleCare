@@ -121,4 +121,13 @@ class Motion {
 
   /// Auth pages with reduced motion: a plain crossfade.
   static const authReduced = Duration(milliseconds: 150);
+
+  /// Owner dashboard: the odometer counts up from the previous number (curve [odometer]), once when the
+  /// dashboard opens and again after a new reading.
+  static const odometerCount = Duration(milliseconds: 400);
+
+  /// Owner dashboard, once per opening: the cards under the hero come in 40 ms apart (a fade and a 12 dp
+  /// rise, curve [decelerate]). Reduced motion: no count-up, no stagger.
+  static const cardIn = Duration(milliseconds: 320);
+  static const cardStagger = Duration(milliseconds: 40);
 }

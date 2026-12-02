@@ -22,7 +22,7 @@ file SVG.
 | Sumber | https://skfb.ly/6RzN6 |
 | Lisensi | Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/ |
 | File sumber | `design_source/scooter/` (tidak di-commit kecuali `LICENSE.txt`; checksum di `tools/welcome_render/source_checksums.sha256`) |
-| Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen; `assets/auth/auth_login.webp` (hero band Login, Create account, Reset password) |
+| Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen; `assets/auth/auth_login.webp` (hero band Login, Create account, Reset password); `assets/bikes/sport.webp` (hero dashboard Owner untuk motor bertipe sport) |
 
 Atribusi tampil di bagian bawah welcome screen dalam dua baris ("3D model "Motorcycle SZH2I2 Demo" by ChamberSu" /
 "CC BY 4.0 · modified"), dan teks lisensi lengkap terdaftar di `LicenseRegistry` sehingga muncul di halaman lisensi aplikasi (ketuk baris
@@ -61,6 +61,31 @@ perubahan berupa **render potongan kamera tambahan**: motor utuh dari sudut 3/4 
 dengan welcome screen; hanya untuk render ini dipakai look AgX "Base Contrast", exposure +0,08 dan fill lembut
 dari arah kamera, tanpa bayangan lantai (motor dipotong garis hero). Satu gambar dipakai di semua layar auth (Login,
 Create account, Reset password). Kredit model tetap tampil di welcome screen dan di halaman lisensi aplikasi.
+
+### Turunan untuk dashboard Owner (gambar per tipe motor)
+
+Hero dashboard Owner menampilkan gambar sesuai **tipe** motor di katalog (`MotorcycleCatalog.motorcycleType`), bukan
+merek atau model: `assets/bikes/<type>.webp` (2.0x) dan `assets/bikes/3.0x/<type>.webp`, 270 × 259 dp. Pemetaan tipe ke
+gambar ada di `BikeArt` (`lib/screens/owner/bike_art.dart`). Gambar hanya boleh berasal dari model 3D berlisensi milik
+project; foto produk, gambar resmi merek, dan gambar motor yang digambar dengan kode tidak dipakai.
+
+| Tipe | Gambar | Sumber |
+|---|---|---|
+| sport | `assets/bikes/sport.webp` (45 KB) dan `3.0x/sport.webp` (70 KB) | Model "Motorcycle SZH2I2 Demo" di atas (CC BY 4.0, ChamberSu), salinan kerja yang sama |
+| matic | belum ada | Belum ada model berlisensi di `design_source/bikes/matic/` |
+| underbone | belum ada | Belum ada model berlisensi di `design_source/bikes/underbone/` |
+| trail | belum ada | Belum ada model berlisensi di `design_source/bikes/trail/` |
+
+Gambar sport dibuat oleh `tools/auth_render/render_heroes.py` (shot `bike_sport`): kamera, lookdev (B2), studio dan look
+sama dengan `auth_login`, dengan sedikit ruang lantai di bawah ban depan dan **bayangan kontak** lembut. Bayangan diambil
+dari pass bayangan lantai (motor tidak terlihat kamera tetapi tetap membuat bayangan), lalu hanya bagian tepat di bawah
+siluet motor yang dipakai (60 %), dan dipudarkan di tepi gambar. Tipe tanpa gambar menampilkan hero tanpa motor: lingkaran
+peach tetap di kanan sebagai aksen dan kolom teks melebar. Gambar sport tidak dipakai untuk tipe lain.
+
+Untuk menambah tipe: simpan model di `design_source/bikes/<type>/` beserta `LICENSE.txt` (URL sumber, pembuat, lisensi
+CC0, CC BY, atau royalty-free yang mengizinkan pemakaian komersial), hapus tulisan dan logo merek, render dengan pipeline,
+lookdev dan lighting yang sama, tambahkan tipenya ke `BikeArt.available`, catat modelnya di tabel ini, dan daftarkan
+kreditnya di `LicenseRegistry`. Budget: tiap file ≤ 200 KB, total `assets/bikes/` ≤ 1 MB (sekarang 115 KB).
 
 ## Font
 
