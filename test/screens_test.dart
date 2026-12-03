@@ -87,13 +87,13 @@ void main() {
     await tester.pumpWidget(AppScope(state: app, child: MaterialApp(theme: _theme, home: const HistoryScreen())));
     await tester.pumpAndSettle();
     expect(find.textContaining('Eko Saputra'), findsWidgets);
-    expect(find.textContaining('self-service'), findsOneWidget);
+    expect(find.text('You · self-service'), findsOneWidget);
     await tester.tap(find.text('Rate mechanic').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send Review'));
     await tester.pumpAndSettle();
     expect(app.myReviewOf('u12')!.rating, 5);
-    expect(find.textContaining('You rated Eko Saputra 5/5'), findsWidgets);
+    expect(find.textContaining('You rated 5/5'), findsWidgets);
   });
 
   testWidgets('mechanic: dashboard and the not-found branch', (tester) async {

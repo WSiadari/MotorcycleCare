@@ -54,7 +54,7 @@ class OdometerStrip extends StatelessWidget {
     final whole = km.round();
     final digits = fmtNum(whole);
     return LayoutBuilder(builder: (context, c) {
-      final rulerW = c.maxWidth - 2 * _side;
+      final rulerW = math.max(1.0, c.maxWidth - 2 * _side);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragStart: onScrubStart == null ? null : (_) => onScrubStart!(),
@@ -193,7 +193,9 @@ class _RulerPainter extends CustomPainter {
     // numbers: the ends and the needle (ends hide when the needle's number would touch them)
     final nx = x(km);
     final nowTp = _num(fmtNum(now));
-    final nowLeft = (nx - nowTp.width / 2).clamp(0.0, w - nowTp.width);
+    // a ruler narrower than its number (no width yet) must not give clamp an upper bound below 0
+    final double nowMax = math.max(0.0, w - nowTp.width);
+    final nowLeft = (nx - nowTp.width / 2).clamp(0.0, nowMax);
     const numY = trackY + 2;
     final start = _num('0'), end = _num(fmtNum(OdometerStrip.rangeKm.round()));
     if (nowLeft > start.width + 8) start.paint(canvas, const Offset(0, numY));

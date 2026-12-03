@@ -80,6 +80,25 @@ class DashColors {
   /// The plate chip: white letters on black, as on an Indonesian plate.
   static const plate = Color(0xFF111111);
   static const plateBorder = Color(0xFF444444);
+
+  // Service history, from its reference (.review/reference/history_mockup.html)
+
+  /// The summary's labels on the band, its lines.
+  static final onHero65 = Colors.white.withValues(alpha: 0.65);
+  static final onHeroLine = Colors.white.withValues(alpha: 0.12);
+
+  /// The outline of an unselected filter chip.
+  static const chipBorder = Color(0xFFDAD6D0);
+
+  /// The timeline's line, and the border of the newest record's card.
+  static const rail = Color(0xFFE3D5CB);
+  static const latestBorder = Color(0xFFEBC9B5);
+
+  /// A record's tags, the Latest tag and a mechanic's initials (on [accentSoft], in [link]), and the owner's
+  /// avatar.
+  static const tag = Color(0xFFF3F1EE);
+  static const accentSoft = Color(0xFFFCEFE6);
+  static const selfAvatar = Color(0xFFECE9E4);
 }
 
 /// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about

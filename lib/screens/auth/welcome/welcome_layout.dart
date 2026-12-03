@@ -92,12 +92,27 @@ class WelcomeLayout {
 
   static double _h(String t, TextStyle s, double width, TextScaler scaler) =>
       (TextPainter(text: TextSpan(text: t, style: s), textDirection: TextDirection.ltr, textScaler: scaler)
-            ..layout(maxWidth: width))
+            ..layout(maxWidth: math.max(0.0, width)))
           .height;
 
+  /// Layout before the viewport is known: Android's warm-up frame can come with MediaQuery.size still
+  /// Size.zero. Nothing is measured; the page scrolls rather than overflow a zero-height box.
+  factory WelcomeLayout.empty(MediaQueryData mq) => WelcomeLayout(
+        size: mq.size,
+        topInset: mq.padding.top,
+        hero: 0,
+        bar: 0,
+        strip: 0,
+        text: 0,
+        cta: 0,
+        lane: 0,
+        scrolls: true,
+      );
+
   factory WelcomeLayout.of(MediaQueryData mq) {
+    if (mq.size.isEmpty) return WelcomeLayout.empty(mq);
     final w = mq.size.width, h = mq.size.height, s = mq.textScaler;
-    final textW = w - 2 * side;
+    final textW = math.max(0.0, w - 2 * side);
     final text = 12 +
         _h(WelcomeCopy.headline, WelcomeCopy.headlineStyle, textW, s) +
         6 +
@@ -116,7 +131,7 @@ class WelcomeLayout {
     final ideal = mq.padding.top +
         wordmarkHeight +
         lane +
-        (w - 2 * side) * StageGeometry.wideBikeWidth * bikeAspect +
+        textW * StageGeometry.wideBikeWidth * bikeAspect +
         StageGeometry.floorGap;
     final firstView = h - mq.padding.bottom - (bar + strip + text + 52 + loginRow);
     if (hero < ideal) hero = math.min(500.0, math.max(hero, math.min(ideal, firstView)));

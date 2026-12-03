@@ -378,7 +378,14 @@ GuidePlacement placeGuide({
       best = c;
     }
   }
-  final b = best!;
+  final b = best;
+  if (b == null) {
+    // no balloon fits anywhere (a room with no width yet, before the viewport metrics arrive): the mascot
+    // alone in the preferred top corner
+    final mx = preferRight ? room.right - side - mascot.width : room.left + side;
+    final m = Rect.fromLTWH(mx, room.top + GuideMetrics.inset, mascot.width, mascot.height);
+    return GuidePlacement(mascot: m, balloonLeft: preferRight, clear: false);
+  }
   return GuidePlacement(mascot: b.mascot, balloon: b.balloon, balloonLeft: b.balloonLeft, clear: false, rank: b.rank);
 }
 
