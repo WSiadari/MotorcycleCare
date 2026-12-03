@@ -22,7 +22,7 @@ file SVG.
 | Sumber | https://skfb.ly/6RzN6 |
 | Lisensi | Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/ |
 | File sumber | `design_source/scooter/` (tidak di-commit kecuali `LICENSE.txt`; checksum di `tools/welcome_render/source_checksums.sha256`) |
-| Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen; `assets/auth/auth_login.webp` (hero band Login, Create account, Reset password); `assets/bikes/sport.webp` (hero dashboard Owner untuk motor bertipe sport) |
+| Dipakai di | `assets/welcome/` (layer render, klip reveal, poster, fallback) dan welcome screen; `assets/auth/auth_login.webp` (hero band Login, Create account, Reset password); `assets/bikes/sport.webp` (hero gelap dashboard Owner untuk motor bertipe sport) |
 
 Atribusi tampil di bagian bawah welcome screen dalam dua baris ("3D model "Motorcycle SZH2I2 Demo" by ChamberSu" /
 "CC BY 4.0 · modified"), dan teks lisensi lengkap terdaftar di `LicenseRegistry` sehingga muncul di halaman lisensi aplikasi (ketuk baris
@@ -62,30 +62,41 @@ dengan welcome screen; hanya untuk render ini dipakai look AgX "Base Contrast", 
 dari arah kamera, tanpa bayangan lantai (motor dipotong garis hero). Satu gambar dipakai di semua layar auth (Login,
 Create account, Reset password). Kredit model tetap tampil di welcome screen dan di halaman lisensi aplikasi.
 
-### Turunan untuk dashboard Owner (gambar per tipe motor)
+### Gambar motor di hero gelap dashboard Owner (per tipe motor)
 
-Hero dashboard Owner menampilkan gambar sesuai **tipe** motor di katalog (`MotorcycleCatalog.motorcycleType`), bukan
-merek atau model: `assets/bikes/<type>.webp` (2.0x) dan `assets/bikes/3.0x/<type>.webp`, 270 × 259 dp. Pemetaan tipe ke
-gambar ada di `BikeArt` (`lib/screens/owner/bike_art.dart`). Gambar hanya boleh berasal dari model 3D berlisensi milik
-project; foto produk, gambar resmi merek, dan gambar motor yang digambar dengan kode tidak dipakai.
+Hero dashboard Owner (latar `#1D1E1C`) menampilkan gambar sesuai **tipe** motor di katalog
+(`MotorcycleCatalog.motorcycleType`), bukan merek atau model. Pemetaan tipe ke gambar, dan letak motor di dalam
+gambarnya (rasio, tepi kiri/kanan/atas motor, garis lantai di bawah ban depan), ada di `BikeArt`
+(`lib/screens/owner/bike_art.dart`). Tipe tanpa gambar menampilkan cahaya lembut (glow) hero saja.
 
 | Tipe | Gambar | Sumber |
 |---|---|---|
-| sport | `assets/bikes/sport.webp` (45 KB) dan `3.0x/sport.webp` (70 KB) | Model "Motorcycle SZH2I2 Demo" di atas (CC BY 4.0, ChamberSu), salinan kerja yang sama |
-| matic | belum ada | Belum ada model berlisensi di `design_source/bikes/matic/` |
-| underbone | belum ada | Belum ada model berlisensi di `design_source/bikes/underbone/` |
-| trail | belum ada | Belum ada model berlisensi di `design_source/bikes/trail/` |
+| sport | `assets/bikes/sport.webp` (2.0x, 32 KB) dan `3.0x/sport.webp` (48 KB), 208 × 216 dp | Render model "Motorcycle SZH2I2 Demo" di atas (CC BY 4.0, ChamberSu) |
+| matic | `assets/bikes/matic.webp` (25 KB, satu file 384 × 378 px) | Foto dari pemilik proyek, dipakai apa adanya (lihat di bawah); bukan render |
+| underbone | belum ada | — |
+| trail | belum ada | — |
 
-Gambar sport dibuat oleh `tools/auth_render/render_heroes.py` (shot `bike_sport`): kamera, lookdev (B2), studio dan look
-sama dengan `auth_login`, dengan sedikit ruang lantai di bawah ban depan dan **bayangan kontak** lembut. Bayangan diambil
-dari pass bayangan lantai (motor tidak terlihat kamera tetapi tetap membuat bayangan), lalu hanya bagian tepat di bawah
-siluet motor yang dipakai (60 %), dan dipudarkan di tepi gambar. Tipe tanpa gambar menampilkan hero tanpa motor: lingkaran
-peach tetap di kanan sebagai aksen dan kolom teks melebar. Gambar sport tidak dipakai untuk tipe lain.
+**Sport** dibuat oleh `tools/auth_render/render_heroes.py` (shot `dash_sport`) dari salinan kerja yang sama dengan
+welcome screen. Perubahan terhadap model, hanya di render ini: cat bodi diganti perak metalik mengilap (lookdev B2 untuk bagian lain),
+lampu depan menyala lembut, plat nomor belakang disembunyikan (tulisan dan logo memang sudah dihapus dari salinan
+kerja), dan cahaya untuk latar gelap: key lembut dari depan-kiri, rim putih kebiruan yang kuat dari belakang-kanan,
+fill tipis. Kamera 3/4 depan-kanan (motor menghadap kanan, roda depan lebih dekat), sedikit dari atas. Latar
+transparan dengan **bayangan kontak** dari pass shadow catcher (hanya tepat di bawah siluet, 60 %). Kredit model tetap
+tampil di welcome screen dan di halaman lisensi aplikasi.
 
-Untuk menambah tipe: simpan model di `design_source/bikes/<type>/` beserta `LICENSE.txt` (URL sumber, pembuat, lisensi
-CC0, CC BY, atau royalty-free yang mengizinkan pemakaian komersial), hapus tulisan dan logo merek, render dengan pipeline,
-lookdev dan lighting yang sama, tambahkan tipenya ke `BikeArt.available`, catat modelnya di tabel ini, dan daftarkan
-kreditnya di `LicenseRegistry`. Budget: tiap file ≤ 200 KB, total `assets/bikes/` ≤ 1 MB (sekarang 115 KB).
+**Matic** adalah foto yang diserahkan pemilik proyek pada 3 Desember 2026 dengan permintaan dipakai apa adanya (tidak
+dirender, tidak diubah). Foto ini memperlihatkan motor nyata (bentuk Honda Vario 160) dengan emblem kecil di panel
+samping, berlatar gelap yang memudar ke transparan di tepinya; karena latarnya sendiri, hero tidak menggambar glow di
+belakangnya. **Sumber, pembuat, dan lisensi foto belum tercatat**: lengkapi baris ini (URL sumber, pembuat, lisensi)
+sebelum aplikasi dirilis, atau ganti dengan render dari model berlisensi (di bawah). Resolusinya 384 px, sedikit
+diperbesar di layar 3x.
+
+Untuk menambah atau mengganti tipe dengan render: simpan model di `design_source/<type>/` (misalnya
+`design_source/matic/`) beserta `LICENSE.txt` yang memuat URL sumber, pembuat, dan lisensi (CC0, CC BY, atau
+royalty-free yang mengizinkan pemakaian komersial); `.gitignore` hanya meloloskan `LICENSE.txt`. Hapus tulisan, logo, dan
+plat, render dengan pipeline dan lighting yang sama (tambahkan shot `dash_<type>` di `render_heroes.py`), isi
+`BikeArt.shots`, catat modelnya di tabel ini, dan daftarkan kreditnya di `LicenseRegistry`. Budget: tiap file ≤ 120 KB
+(sekarang 25–48 KB), total `assets/bikes/` ≤ 1 MB (sekarang 104 KB).
 
 ## Font
 

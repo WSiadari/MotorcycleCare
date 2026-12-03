@@ -55,7 +55,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('My Motorcycle'), findsOneWidget);
 
-    await tester.tap(find.text('Odometer history'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Odometer History'), findsOneWidget);
     expect(find.text('Registration'), findsOneWidget);

@@ -1,65 +1,27 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/motion.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_icon.dart';
-import '../auth/welcome/figure_labels.dart' show sans, studioColor;
 import 'bike_art.dart';
+import 'dashboard_theme.dart';
 
-// The owner dashboard's hero, in the same family as the auth pages' hero band: the studio background, an
-// ink title, a render of the bike over a flat peach disc cut by the right edge of the screen, and a hairline
-// under it. On the left the motorcycle and its odometer, the number the owner keeps up to date.
-
-/// Text styles of the owner dashboard.
-class DashText {
-  DashText._();
-
-  static const _tabular = [ui.FontFeature.tabularFigures()];
-
-  static TextStyle get title => sans(28, FontWeight.w800, AppColors.text, 34 / 28).copyWith(letterSpacing: -0.5);
-  static TextStyle get model => sans(24, FontWeight.w700, AppColors.text, 30 / 24).copyWith(letterSpacing: -0.3);
-  static TextStyle get details => sans(15, FontWeight.w400, AppColors.muted, 20 / 15);
-  static TextStyle get small => sans(14, FontWeight.w400, AppColors.muted, 18 / 14);
-  static TextStyle get odometer =>
-      sans(48, FontWeight.w800, AppColors.text, 52 / 48).copyWith(letterSpacing: -1, fontFeatures: _tabular);
-  static TextStyle get unit => sans(24, FontWeight.w700, AppColors.text, 30 / 24);
-  static TextStyle get link => sans(15, FontWeight.w600, AppColors.accentStrong, 20 / 15);
-  static TextStyle get primaryButton => sans(15, FontWeight.w600, Colors.white, 20 / 15);
-  static TextStyle get secondaryButton => sans(15, FontWeight.w600, AppColors.text, 20 / 15);
-  static TextStyle get badge => sans(11, FontWeight.w700, Colors.white, 14 / 11);
-  static TextStyle get chip =>
-      sans(13, FontWeight.w700, Colors.white, 16 / 13).copyWith(fontFeatures: _tabular);
-  static TextStyle get cardTitle => sans(16, FontWeight.w600, AppColors.text, 20 / 16);
-  static TextStyle get body => sans(14, FontWeight.w400, AppColors.muted, 20 / 14);
-  static TextStyle get count => sans(28, FontWeight.w800, AppColors.text, 32 / 28).copyWith(fontFeatures: _tabular);
-  static TextStyle get section => sans(17, FontWeight.w700, AppColors.text, 22 / 17);
-  static TextStyle get group => sans(15, FontWeight.w600, AppColors.text, 20 / 15);
-  static TextStyle get groupCount =>
-      sans(15, FontWeight.w600, AppColors.muted, 20 / 15).copyWith(fontFeatures: _tabular);
-  static TextStyle get rowName => sans(16, FontWeight.w600, AppColors.text, 22 / 16);
-  static TextStyle get rowNameCalm => sans(16, FontWeight.w500, AppColors.text, 22 / 16);
-  static TextStyle get rowStatus =>
-      sans(14, FontWeight.w600, AppColors.text, 20 / 14).copyWith(fontFeatures: _tabular);
-  static TextStyle get rowDetail =>
-      sans(14, FontWeight.w400, AppColors.muted, 20 / 14).copyWith(fontFeatures: _tabular);
-}
-
-/// Side margin of the dashboard.
-const dashSide = 24.0;
+// The owner dashboard's hero: a dark band, edge to edge and behind the status bar. On the left the motorcycle
+// and its odometer, the number the owner keeps up to date; on the right the image of its type standing on the
+// line of the reading's date, over a soft glow; then Update odometer and History.
 
 /// The hero: title row (Profile, Reminders), the motorcycle (model, plate and year, Switch), the odometer
-/// (label, the number in 48/52 extra bold with tabular figures, the date of the reading) and, on the right,
-/// the render of the motorcycle's type ([BikeArt]); then Update odometer and Odometer history.
+/// (label, the number with tabular figures, the date of the reading) and, on the right, the image of the
+/// motorcycle's type ([BikeArt]); then Update odometer and History (the odometer history).
 ///
-/// The text column takes at least half of the screen, more when the odometer or a word of the model name
-/// needs it; the image gets the rest, so it never covers the words, and goes when less than [minArtWidth] is
-/// left. A type without an image keeps the disc alone at the screen edge and the column widens. The number
-/// counts up from [previousOdometer] when the dashboard opens, and from the number on screen when a new
-/// reading arrives (not with reduced motion).
+/// The text column starts as wide as in the reference (the bike from [artStart] of the width) and widens when
+/// the odometer, the model name or a line under it needs more; the bike takes what is left up to [artEnd],
+/// never covering a word, and goes when it would be narrower than [minArtWidth] (then the glow stays alone).
+/// The number counts up from [previousOdometer] when the dashboard opens, and from the number on screen when
+/// a new reading arrives (not with reduced motion).
 class DashboardHero extends StatefulWidget {
   const DashboardHero({
     super.key,
@@ -68,7 +30,7 @@ class DashboardHero extends StatefulWidget {
     required this.odometer,
     this.previousOdometer,
     required this.updatedAt,
-    this.art,
+    this.shot,
     this.unread = 0,
     required this.onProfile,
     required this.onReminders,
@@ -84,28 +46,30 @@ class DashboardHero extends StatefulWidget {
   final DateTime updatedAt;
 
   /// The image of the motorcycle's type ([BikeArt.of]), or null.
-  final String? art;
+  final BikeShot? shot;
 
   /// Unread reminders (the badge on the bell).
   final int unread;
   final VoidCallback onProfile, onReminders, onSwitch, onUpdate, onHistory;
 
   static const updateLabel = 'Update odometer';
-  static const historyLabel = 'Odometer history';
+  static const historyLabel = 'History';
+  static const historySemantics = 'Odometer history';
 
-  /// Share of the width the text column takes at least (with the left margin).
-  static const textShare = 0.5;
+  /// Where the bike starts and ends in the reference, as shares of the width.
+  static const artStart = 0.53;
+  static const artEnd = 0.96;
 
-  /// Space between the text column and the image.
+  /// Space between the text column and the bike.
   static const artGap = 8.0;
 
-  /// The narrowest piece of the bike worth showing.
-  static const minArtWidth = 96.0;
+  /// The narrowest bike worth showing.
+  static const minArtWidth = 120.0;
 
-  /// Without an image: the disc alone at the screen edge, more than half of it in view so it reads as a
-  /// circle (about the size of the disc behind a bike).
-  static const discOnlyVisible = 104.0;
-  static const discOnlyDiameter = 180.0;
+  /// The glow: its radius as a share of the band width, and its colour at the centre (white over the band:
+  /// [DashColors.glow]); it fades out to the band.
+  static const glowRadius = 0.6;
+  static const glowCentre = Color(0x11FFFFFF);
 
   @override
   State<DashboardHero> createState() => DashboardHeroState();
@@ -116,6 +80,9 @@ class DashboardHeroState extends State<DashboardHero> with SingleTickerProviderS
   late int _from = widget.previousOdometer ?? widget.odometer;
   late int _to = widget.odometer;
   bool _started = false;
+
+  /// The band (where the glow is painted) and the text block (the glow's height).
+  final _band = GlobalKey(), _block = GlobalKey();
 
   /// The number on screen (tests).
   @visibleForTesting
@@ -173,99 +140,117 @@ class DashboardHeroState extends State<DashboardHero> with SingleTickerProviderS
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final t = DashType.of(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return LayoutBuilder(builder: (context, c) {
-      final g = _HeroGeometry.of(width: c.maxWidth, scaler: scaler, name: w.name, odometer: fmtNum(w.odometer), art: w.art);
+      final width = c.maxWidth;
+      final g = _HeroGeometry.of(width: width, t: t, scaler: scaler, w: w);
+      final artLeft = dashHeroSide + g.col + DashboardHero.artGap;
+      // the glow sits behind the bike (or where it would be) and is drawn before everything else
+      final glowX = g.art != null ? (artLeft + width * DashboardHero.artEnd) / 2 : width * 0.75;
       return Material(
-        color: studioColor,
-        child: ClipRect(
+        color: DashColors.hero,
+        child: CustomPaint(
+          key: _band,
+          // an image with a dark backdrop of its own brings its own light (the glow would show as a darker
+          // patch around it)
+          painter:
+              w.shot?.backdrop == true && g.art != null ? null : _GlowPainter(band: _band, block: _block, x: glowX),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(dashSide, 4, 12, 0),
+              // the bell's outline ends at the side margin
+              padding: EdgeInsets.fromLTRB(dashHeroSide, 4, dashHeroSide - (48 - t.gap(26)) / 2, 0),
               child: Row(children: [
-                Expanded(child: Semantics(header: true, child: Text('My Motorcycle', style: DashText.title))),
-                _HeroIcon('user', tooltip: 'Profile & settings', onTap: w.onProfile),
-                _HeroIcon('bell', tooltip: 'Reminders', badge: w.unread, onTap: w.onReminders),
+                Expanded(child: Semantics(header: true, child: Text('My Motorcycle', style: t.title))),
+                _HeroIcon('user', size: t.gap(26), tooltip: 'Profile & settings', onTap: w.onProfile),
+                _HeroIcon('bell',
+                    size: t.gap(26), tooltip: 'Reminders', badge: w.unread, style: t.badge, onTap: w.onReminders),
               ]),
             ),
-            const SizedBox(height: 4),
-            Stack(clipBehavior: Clip.none, children: [
-              if (g.art != null || g.disc)
+            SizedBox(height: t.gap(12)),
+            Stack(key: _block, clipBehavior: Clip.none, children: [
+              if (g.art != null)
                 Positioned(
-                  left: dashSide + g.col + DashboardHero.artGap,
+                  left: artLeft,
+                  right: width * (1 - DashboardHero.artEnd),
                   top: 0,
                   bottom: 0,
-                  right: 0,
-                  child: ExcludeSemantics(child: _HeroArt(art: g.art)),
+                  child: ExcludeSemantics(child: _HeroArt(shot: g.art!, reduced: reduced)),
                 ),
               Padding(
-                padding: const EdgeInsets.only(left: dashSide),
-                child: SizedBox(key: const ValueKey('dashboard-hero-text'), width: g.col, child: _block(w)),
+                padding: const EdgeInsets.only(left: dashHeroSide),
+                child: SizedBox(key: const ValueKey('dashboard-hero-text'), width: g.col, child: _text(w, t, g)),
               ),
             ]),
-            const SizedBox(height: 12),
+            // 18 and 22 dp around the buttons, part of it taken by their 48 dp targets
+            SizedBox(height: t.gap(18) - _HeroActions.slop(t)),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: dashSide),
-              child: _HeroActions(onUpdate: w.onUpdate, onHistory: w.onHistory),
+              padding: const EdgeInsets.symmetric(horizontal: dashHeroSide),
+              child: _HeroActions(t: t, onUpdate: w.onUpdate, onHistory: w.onHistory),
             ),
-            const SizedBox(height: 12),
-            const SizedBox(height: 1, child: ColoredBox(color: AppColors.border)),
+            SizedBox(height: t.gap(22) - _HeroActions.slop(t)),
           ]),
         ),
       );
     });
   }
 
-  Widget _block(DashboardHero w) {
+  Widget _text(DashboardHero w, DashType t, _HeroGeometry g) {
+    // Switch reaches 48 dp over the lines around it; they take no taps, so it gets them
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(w.name, style: DashText.model, maxLines: 2, overflow: TextOverflow.ellipsis),
-      const SizedBox(height: 4),
-      Text(w.details, style: DashText.details),
-      _SwitchButton(onTap: w.onSwitch),
-      const SizedBox(height: 2),
-      Semantics(
-        container: true,
-        label: 'Odometer ${fmtNum(w.odometer)} kilometres',
-        excludeSemantics: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Odometer', style: DashText.small),
-          const SizedBox(height: 2),
-          AnimatedBuilder(
-            animation: _count,
-            builder: (context, _) => FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(fmtNum(_shown), key: const ValueKey('dashboard-odometer'), style: DashText.odometer),
-                  const SizedBox(width: 6),
-                  Text('km', style: DashText.unit),
-                ],
-              ),
+      IgnorePointer(child: Text(w.name, style: t.model, maxLines: 2, overflow: TextOverflow.ellipsis)),
+      SizedBox(height: t.gap(2)),
+      IgnorePointer(child: Text(w.details, style: t.plate)),
+      _SwitchButton(t: t, onTap: w.onSwitch),
+      SizedBox(height: t.gap(8)),
+      IgnorePointer(child: _odometer(w, t)),
+      SizedBox(height: t.gap(4)),
+      IgnorePointer(
+          child: Text('Updated ${fmtDate(w.updatedAt)}', key: const ValueKey('dashboard-updated'), style: t.updated)),
+    ]);
+  }
+
+  Widget _odometer(DashboardHero w, DashType t) {
+    return Semantics(
+      container: true,
+      label: 'Odometer ${fmtNum(w.odometer)} kilometres',
+      excludeSemantics: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Odometer', style: t.odometerLabel),
+        const SizedBox(height: 2),
+        AnimatedBuilder(
+          animation: _count,
+          builder: (context, _) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(fmtNum(_shown), key: const ValueKey('dashboard-odometer'), style: t.odometer),
+                SizedBox(width: t.gap(_HeroGeometry.unitGap)),
+                Text('km', style: t.unit),
+              ],
             ),
           ),
-        ]),
-      ),
-      const SizedBox(height: 2),
-      Text('Updated ${fmtDate(w.updatedAt)}', style: DashText.small),
-    ]);
+        ),
+      ]),
+    );
   }
 }
 
-/// Width of the text column, and what sits on its right.
+/// Width of the text column, and the image beside it if there is room.
 class _HeroGeometry {
-  const _HeroGeometry(this.col, this.art, this.disc);
+  const _HeroGeometry(this.col, this.art);
 
   final double col;
 
   /// The image shown, if any.
-  final String? art;
+  final BikeShot? art;
 
-  /// The disc alone, without an image.
-  final bool disc;
+  static const unitGap = 8.0;
 
   static double _width(String text, TextStyle style, TextScaler scaler) =>
       (TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler)
@@ -273,68 +258,112 @@ class _HeroGeometry {
           .width;
 
   factory _HeroGeometry.of(
-      {required double width, required TextScaler scaler, required String name, required String odometer, String? art}) {
-    final full = width - 2 * dashSide;
-    final number = _width(odometer, DashText.odometer, scaler) + 6 + _width('km', DashText.unit, scaler);
-    final word = name.split(' ').map((w) => _width(w, DashText.model, scaler)).fold(0.0, math.max);
-    final needed = math.max(number, word) + 1;
-    if (art != null) {
-      final col = math.min(full, math.max(width * DashboardHero.textShare - dashSide, needed));
-      final room = width - dashSide - col - DashboardHero.artGap;
-      if (room >= DashboardHero.minArtWidth) return _HeroGeometry(col, art, false);
+      {required double width, required DashType t, required TextScaler scaler, required DashboardHero w}) {
+    final full = width - 2 * dashHeroSide;
+    final lines = [
+      _width(fmtNum(w.odometer), t.odometer, scaler) + t.gap(unitGap) + _width('km', t.unit, scaler),
+      _width(w.details, t.plate, scaler),
+      _width('Updated ${fmtDate(w.updatedAt)}', t.updated, scaler),
+      _SwitchButton.width(t, scaler),
+    ].fold(0.0, math.max);
+    final name = _width(w.name, t.model, scaler);
+    final word = w.name.split(' ').map((s) => _width(s, t.model, scaler)).fold(0.0, math.max);
+    final start = width * DashboardHero.artStart - dashHeroSide - DashboardHero.artGap;
+    final room = width * DashboardHero.artEnd - dashHeroSide - DashboardHero.artGap;
+    if (w.shot != null) {
+      // the model name on one line if the bike keeps a usable size, otherwise on two
+      for (final needed in [math.max(lines, name), math.max(lines, word)]) {
+        final col = math.min(full, math.max(start, needed + 1));
+        if (room - col >= DashboardHero.minArtWidth) return _HeroGeometry(col, w.shot);
+      }
     }
-    // the disc alone keeps 12 dp clear of the column
-    final col = width - dashSide - DashboardHero.discOnlyVisible - 12;
-    if (needed <= col) return _HeroGeometry(col, null, true);
-    return _HeroGeometry(full, null, false);
+    return _HeroGeometry(full, null);
   }
 }
 
-/// The right of the hero (a box from the text column to the screen edge, as high as the column): the bike
-/// standing on the column's last line, as big as the box allows, over the disc; or the disc alone.
+/// The very soft glow behind the bike: white at [DashboardHero.glowCentre] fading out over
+/// [DashboardHero.glowRadius] of the width, centred on the middle of the bike's box (the text block's height).
+class _GlowPainter extends CustomPainter {
+  _GlowPainter({required this.band, required this.block, required this.x});
+
+  final GlobalKey band, block;
+  final double x;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // read where the text block was laid out (the band repaints with anything in it, e.g. the count-up)
+    final box = block.currentContext?.findRenderObject() as RenderBox?;
+    final self = band.currentContext?.findRenderObject();
+    if (box == null || !box.hasSize || self == null) return;
+    final top = box.localToGlobal(Offset.zero, ancestor: self).dy;
+    final centre = Offset(x, top + box.size.height / 2);
+    final r = DashboardHero.glowRadius * size.width;
+    const c = DashboardHero.glowCentre;
+    // a smooth fall-off (no visible edge)
+    final shader = RadialGradient(
+      colors: [
+        c,
+        c.withValues(alpha: c.a * 0.72),
+        c.withValues(alpha: c.a * 0.32),
+        c.withValues(alpha: c.a * 0.08),
+        c.withValues(alpha: 0)
+      ],
+      stops: const [0, 0.3, 0.55, 0.8, 1],
+    ).createShader(Rect.fromCircle(center: centre, radius: r));
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(_GlowPainter old) => old.x != x;
+}
+
+/// The bike in its box (from the text column to [DashboardHero.artEnd], as high as the text block): as big as
+/// the box allows, its right end on the box's right, the floor under its front tyre on the line of the reading's
+/// date. The image fades in once loaded and cross-fades when the type changes.
 class _HeroArt extends StatelessWidget {
-  const _HeroArt({required this.art});
+  const _HeroArt({required this.shot, required this.reduced});
 
-  final String? art;
+  final BikeShot shot;
+  final bool reduced;
 
-  static const _disc = DecoratedBox(decoration: BoxDecoration(color: AppColors.heroDisc, shape: BoxShape.circle));
+  /// The front tyre stands this far above the bottom of the text block (on the date's baseline, not under
+  /// its descenders).
+  static const groundLift = 3.0;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
-      final rw = c.maxWidth, rh = c.maxHeight;
-      final art = this.art;
-      if (art == null) {
-        final d = math.min(DashboardHero.discOnlyDiameter, rh);
-        return Stack(clipBehavior: Clip.none, children: [
-          Positioned(left: rw - DashboardHero.discOnlyVisible, top: (rh - d) / 2, width: d, height: d, child: _disc),
-        ]);
-      }
-      // as wide as the box (its visible part), or less so the disc stays under the title row
-      final discTop = BikeArt.discCentre.dy - BikeArt.discDiameter / 2;
-      final h = math.min(rw / BikeArt.visibleShare / BikeArt.aspect, (rh + 8) / (BikeArt.groundLine - discTop));
-      final w = h * BikeArt.aspect;
-      final left = rw - w * BikeArt.visibleShare;
-      final top = rh - h * BikeArt.groundLine;
-      final d = h * BikeArt.discDiameter;
-      // the disc keeps 12 dp clear of the text column (the box starts 8 dp after it)
-      final cx = math.max(left + w * BikeArt.discCentre.dx, 4 + d / 2);
-      final cy = top + h * BikeArt.discCentre.dy;
+      final rw = c.maxWidth, rh = c.maxHeight - groundLift;
+      final b = shot.bike;
+      final h = math.min(rw / (b.width * shot.aspect), rh / b.height);
+      final w = h * shot.aspect;
+      final left = rw - b.right * w;
+      final top = rh - b.bottom * h;
       return Stack(clipBehavior: Clip.none, children: [
-        Positioned(left: cx - d / 2, top: cy - d / 2, width: d, height: d, child: _disc),
         Positioned(
           left: left,
           top: top,
           width: w,
           height: h,
-          child: Image.asset(
-            art,
-            width: w,
-            height: h,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.medium,
-            gaplessPlayback: true,
-            excludeFromSemantics: true,
+          child: AnimatedSwitcher(
+            duration: reduced ? Duration.zero : Motion.short,
+            child: Image.asset(
+              shot.asset,
+              key: ValueKey(shot.asset),
+              width: w,
+              height: h,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+              frameBuilder: (context, child, frame, sync) => sync
+                  ? child
+                  : AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: reduced ? Duration.zero : Motion.medium,
+                      curve: Motion.decelerate,
+                      child: child,
+                    ),
+            ),
           ),
         ),
       ]);
@@ -342,13 +371,16 @@ class _HeroArt extends StatelessWidget {
   }
 }
 
-/// A 24 dp icon in a 48 dp target, with an optional count badge.
+/// An outline icon (26 dp in the reference) in a 48 dp target, with an optional count badge.
 class _HeroIcon extends StatelessWidget {
-  const _HeroIcon(this.icon, {required this.tooltip, required this.onTap, this.badge = 0});
+  const _HeroIcon(this.icon,
+      {required this.size, required this.tooltip, required this.onTap, this.badge = 0, this.style});
 
   final String icon, tooltip;
+  final double size;
   final VoidCallback onTap;
   final int badge;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -362,25 +394,24 @@ class _HeroIcon extends StatelessWidget {
         child: InkResponse(
           onTap: onTap,
           radius: 24,
+          highlightColor: Colors.white10,
+          splashColor: Colors.white24,
           child: SizedBox(
             width: 48,
             height: 48,
             child: Stack(clipBehavior: Clip.none, children: [
-              Center(child: AppIcon(icon, color: AppColors.text, size: 24)),
+              Center(child: AppIcon(icon, color: DashColors.onHero, size: size)),
               if (badge > 0)
+                // on the bell's shoulder, clear of the screen edge
                 Positioned(
-                  left: 25,
-                  top: 6,
+                  left: 24 + size * 0.05,
+                  top: 24 - size * 0.5 - 6,
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: studioColor, width: 1.5),
-                    ),
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(color: DashColors.accent, borderRadius: BorderRadius.circular(8)),
                     alignment: Alignment.center,
-                    child: Text('$badge', style: DashText.badge, textScaler: TextScaler.noScaling),
+                    child: Text('$badge', style: style, textScaler: TextScaler.noScaling),
                   ),
                 ),
             ]),
@@ -391,31 +422,48 @@ class _HeroIcon extends StatelessWidget {
   }
 }
 
-/// "Switch ⌄": back to the list of motorcycles. 48 dp high; the label lines up with the column.
+/// "Switch ⌄": back to the list of motorcycles. Its row is as high as the words; it takes the taps 48 dp
+/// high (over the lines around it, which take none). The label lines up with the column.
 class _SwitchButton extends StatelessWidget {
-  const _SwitchButton({required this.onTap});
+  const _SwitchButton({required this.t, required this.onTap});
 
+  final DashType t;
   final VoidCallback onTap;
+
+  static const _pad = 8.0, _gap = 4.0, _chevron = 18.0;
+
+  /// The width the label and its chevron take in the column.
+  static double width(DashType t, TextScaler scaler) =>
+      (TextPainter(
+              text: TextSpan(text: 'Switch', style: t.switcher), textDirection: TextDirection.ltr, textScaler: scaler)
+            ..layout())
+          .width +
+      t.gap(_gap) +
+      t.gap(_chevron);
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Switch motorcycle',
-      excludeSemantics: true,
-      child: Transform.translate(
-        offset: const Offset(-8, 0),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+    final style = t.switcher;
+    // the hit area outermost: a box around it would refuse the taps beyond its own bounds
+    return _HitSlop(
+      minHeight: 48,
+      child: Semantics(
+        button: true,
+        label: 'Switch motorcycle',
+        excludeSemantics: true,
+        child: Transform.translate(
+          offset: const Offset(-_pad, 0),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            highlightColor: Colors.white10,
+            splashColor: Colors.white24,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: _pad, vertical: 3),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('Switch', style: DashText.link),
-                const SizedBox(width: 4),
-                const AppIcon('chevD', color: AppColors.accentStrong, size: 18),
+                Flexible(child: Text('Switch', style: style)),
+                SizedBox(width: t.gap(_gap)),
+                AppIcon('chevD', color: style.color!, size: t.gap(_chevron)),
               ]),
             ),
           ),
@@ -425,80 +473,98 @@ class _SwitchButton extends StatelessWidget {
   }
 }
 
-/// Update odometer (the main button) and Odometer history (a text button with a clock), side by side when both
-/// labels fit, otherwise one above the other.
-class _HeroActions extends StatelessWidget {
-  const _HeroActions({required this.onUpdate, required this.onHistory});
+/// Takes the taps up to [minHeight] high around its child (half above, half below), like Material's padded
+/// tap targets: a tap in the margin goes to the child's middle line. Only where its parent lays out the
+/// margin too (the lines next to it) and nothing later takes the tap.
+class _HitSlop extends SingleChildRenderObjectWidget {
+  const _HitSlop({required this.minHeight, required super.child});
 
-  final VoidCallback onUpdate, onHistory;
-
-  static const _pad = 10.0, _gap = 12.0, _icon = 20.0, _iconGap = 8.0;
+  final double minHeight;
 
   @override
-  Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    double width(String s, TextStyle style) =>
-        (TextPainter(text: TextSpan(text: s, style: style), textDirection: TextDirection.ltr, textScaler: scaler)
-              ..layout())
-            .width;
-    final update = _ActionButton(DashboardHero.updateLabel, primary: true, onTap: onUpdate);
-    final history = _ActionButton(DashboardHero.historyLabel, icon: 'history', onTap: onHistory);
-    return LayoutBuilder(builder: (context, c) {
-      final a = width(DashboardHero.updateLabel, DashText.primaryButton) + 2 * _pad;
-      final b = _icon + _iconGap + width(DashboardHero.historyLabel, DashText.secondaryButton) + 2 * _pad;
-      final room = c.maxWidth - _gap;
-      if (a + b > room) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [update, const SizedBox(height: 4), history]);
-      }
-      final (wa, wb) = math.max(a, b) <= room / 2 ? (room / 2, room / 2) : (a + (room - a - b) / 2, b + (room - a - b) / 2);
-      return Row(children: [
-        SizedBox(width: wa, child: update),
-        const SizedBox(width: _gap),
-        SizedBox(width: wb, child: history),
-      ]);
-    });
+  RenderObject createRenderObject(BuildContext context) => _RenderHitSlop(minHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHitSlop renderObject) => renderObject.minHeight = minHeight;
+}
+
+class _RenderHitSlop extends RenderProxyBox {
+  _RenderHitSlop(this.minHeight);
+
+  double minHeight;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final extra = math.max(0.0, (minHeight - size.height) / 2);
+    if (position.dx < 0 || position.dx > size.width || position.dy < -extra || position.dy > size.height + extra) {
+      return false;
+    }
+    // a tap in the margin goes to the middle line (the bottom edge itself is outside a box)
+    final inside = position.dy < 0 || position.dy >= size.height ? Offset(position.dx, size.height / 2) : position;
+    if (hitTestChildren(result, position: inside)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton(this.label, {required this.onTap, this.icon, this.primary = false});
+/// Update odometer (filled, 44 dp in the reference) and History (a clock and the word), 28 dp apart; History
+/// goes under it when the two do not fit on one line. Both take the taps 48 dp high.
+class _HeroActions extends StatelessWidget {
+  const _HeroActions({required this.t, required this.onUpdate, required this.onHistory});
 
-  final String label;
-  final String? icon;
-  final bool primary;
-  final VoidCallback onTap;
+  final DashType t;
+  final VoidCallback onUpdate, onHistory;
+
+  /// History's own side padding: its clock starts 28 dp after Update odometer.
+  static const _textPad = 8.0;
+
+  /// How far the 48 dp targets reach beyond the buttons, above and below.
+  static double slop(DashType t) => math.max(0.0, (48 - t.gap(44)) / 2);
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: SizedBox(
-        height: 48,
-        child: Material(
-          color: primary ? AppColors.accentStrong : Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (icon != null) ...[
-                      // the label says it all; an icon inside a button would make it read as an image
-                      ExcludeSemantics(child: AppIcon(icon!, color: AppColors.text, size: _HeroActions._icon)),
-                      const SizedBox(width: _HeroActions._iconGap),
-                    ],
-                    Text(label, style: primary ? DashText.primaryButton : DashText.secondaryButton, maxLines: 1),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ),
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.gap(6)));
+    final update = FilledButton(
+      onPressed: onUpdate,
+      style: FilledButton.styleFrom(
+        backgroundColor: DashColors.accent,
+        foregroundColor: Colors.white,
+        minimumSize: Size(0, t.gap(44)),
+        padding: EdgeInsets.symmetric(horizontal: t.gap(18)),
+        shape: shape,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        textStyle: t.primaryButton,
+        elevation: 0,
       ),
+      child: Text(DashboardHero.updateLabel, style: t.primaryButton, maxLines: 1),
+    );
+    final history = Semantics(
+      button: true,
+      label: DashboardHero.historySemantics,
+      excludeSemantics: true,
+      child: TextButton(
+        onPressed: onHistory,
+        style: TextButton.styleFrom(
+          foregroundColor: DashColors.onHero,
+          minimumSize: Size(0, t.gap(44)),
+          padding: const EdgeInsets.symmetric(horizontal: _textPad),
+          shape: shape,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          textStyle: t.textButton,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          AppIcon('clock', color: DashColors.onHero, size: t.gap(24)),
+          SizedBox(width: t.gap(10)),
+          Text(DashboardHero.historyLabel, style: t.textButton, maxLines: 1),
+        ]),
+      ),
+    );
+    return Wrap(
+      spacing: t.gap(28) - _textPad,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [update, history],
     );
   }
 }

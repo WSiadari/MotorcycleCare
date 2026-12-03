@@ -1,33 +1,50 @@
-import 'dart:ui' show Offset;
+import 'dart:ui' show Rect;
 
 import '../../models/models.dart';
 
-/// Rendered bike images for the owner dashboard, one per motorcycle type (never per make or model):
-/// `assets/bikes/<type>.webp`, rendered by tools/auth_render/render_heroes.py from a licensed 3D model that
-/// belongs to the project (see docs/ASSETS.md). A type without such a model has no image; the dashboard
-/// hero then keeps only its disc.
+/// One image of a motorcycle for the dashboard's dark hero, and where the bike sits in it.
+class BikeShot {
+  const BikeShot(this.asset, {required this.aspect, required this.bike, this.backdrop = false});
+
+  final String asset;
+
+  /// Width / height of the image.
+  final double aspect;
+
+  /// The bike inside the image, as shares of its width and height: its left and right ends, its top, and
+  /// (bottom) the floor under the front tyre. The hero stands the bike on the line of the reading's date.
+  final Rect bike;
+
+  /// The image brings a dark backdrop of its own (and its own light on the floor), so the hero's glow is not
+  /// drawn behind it: it would show as a darker patch around the picture. Laid over the picture instead, it
+  /// would grey the bike's blacks.
+  final bool backdrop;
+}
+
+/// The dashboard's bike images, one per motorcycle type (never per make or model), from `assets/bikes/`.
+/// See docs/ASSETS.md for where each comes from. A type without an image gets the hero's glow alone.
 class BikeArt {
   BikeArt._();
 
-  /// Types that have a render. Matic, underbone and trail still need a licensed 3D model.
-  static const available = {MotorcycleType.sport};
+  static const shots = {
+    // the owner's own picture, used as it is: a dark backdrop that fades out at its edges
+    MotorcycleType.matic: BikeShot(
+      'assets/bikes/matic.webp',
+      aspect: 384 / 378,
+      bike: Rect.fromLTRB(0.03, 0.04, 0.92, 0.92),
+      backdrop: true,
+    ),
+    // rendered by tools/auth_render/render_heroes.py (shot dash_sport), transparent with a contact shadow
+    MotorcycleType.sport: BikeShot(
+      'assets/bikes/sport.webp',
+      aspect: 208 / 216,
+      bike: Rect.fromLTRB(0.03, 0.03, 0.92, 0.92),
+    ),
+  };
+
+  /// Types that have an image. Underbone and trail have none yet.
+  static Set<MotorcycleType> get available => shots.keys.toSet();
 
   /// The image of [type], or null when there is none.
-  static String? of(MotorcycleType type) => available.contains(type) ? 'assets/bikes/${type.name}.webp' : null;
-
-  // How the image is framed (the auth image's camera, see tools/auth_render/render_heroes.py):
-  /// Width / height (270 x 259 dp).
-  static const aspect = 270 / 259;
-
-  /// Share of the image width in view; the rest runs off the right edge of the screen.
-  static const visibleShare = 0.67;
-
-  /// Where the front tyre meets the floor, as a share of the image height from its top (the shot's
-  /// `place.bottom` is 0.09). The contact shadow lies just below.
-  static const groundLine = 0.91;
-
-  /// The peach disc behind the bike, as on the auth pages: diameter as a share of the image height, and its
-  /// centre in the image.
-  static const discDiameter = 190 / 232;
-  static const discCentre = Offset(90 / 240, 100 / 230);
+  static BikeShot? of(MotorcycleType type) => shots[type];
 }

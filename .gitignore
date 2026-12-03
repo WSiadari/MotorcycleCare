@@ -58,6 +58,10 @@ PROMPT*.md
 # Welcome screen 3D sources and render outputs
 design_source/scooter/*
 !design_source/scooter/LICENSE.txt
+
+# Dashboard bike models per type (only the licence is committed)
+design_source/matic/*
+!design_source/matic/LICENSE.txt
 design_source/blender/
 design_source/renders/
 .review/

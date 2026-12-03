@@ -1,0 +1,129 @@
+import 'dart:ui' as ui show FontFeature;
+
+import 'package:flutter/material.dart';
+
+import '../auth/welcome/figure_labels.dart' show sans;
+
+/// Colours of the owner dashboard only (the rest of the app keeps [AppColors]).
+class DashColors {
+  DashColors._();
+
+  /// The hero band, edge to edge and behind the status bar, and the soft glow behind the bike.
+  static const hero = Color(0xFF1D1E1C);
+  static const glow = Color(0xFF2C2D2A);
+
+  /// Update odometer and the reminder badge. The reference's #E95216 gives white text 3.7:1; this is the
+  /// smallest step darker that reaches 4.5:1 (4.55:1).
+  static const accent = Color(0xFFCF4914);
+
+  /// Under the hero, and the cards on it.
+  static const page = Color(0xFFF0EFED);
+  static const card = Color(0xFFFFFFFF);
+  static const cardBorder = Color(0xFFE6E4E0);
+  static const cardShadow = Color(0x0A000000);
+
+  static const ink = Color(0xFF171716);
+  static const muted = Color(0xFF4F4E4B);
+
+  /// Status words (text) and the bars in front of the rows, as measured in the reference (solid shapes where
+  /// there are some: the bars, the check circle). They are darker than the spec's #A4110D, #B35701, #C8650A and
+  /// #2F6B1F; the reference wins.
+  static const overdue = Color(0xFF880404);
+  static const overdueBar = Color(0xFF981310);
+  static const dueSoon = Color(0xFF9D4804);
+  static const dueSoonBar = Color(0xFFAD5406);
+  static const onTrack = Color(0xFF2E4D18);
+  static const link = Color(0xFFB04100);
+
+  /// White with alpha on the hero (plate and year, Switch, the Odometer label, the date of the reading).
+  static const onHero = Colors.white;
+  static final onHero90 = Colors.white.withValues(alpha: 0.9);
+  static final onHero85 = Colors.white.withValues(alpha: 0.85);
+  static final onHero70 = Colors.white.withValues(alpha: 0.7);
+
+  /// The Odometer label and the date of the reading, as light as in the reference (the spec's 85 % and 70 %
+  /// read dimmer than the reference).
+  static final onHeroLabel = Colors.white.withValues(alpha: 0.9);
+  static final onHeroDate = Colors.white.withValues(alpha: 0.82);
+}
+
+/// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about
+/// [referenceWidth] dp wide; on a narrower phone the dashboard follows the width: the sizes from 17 sp up, the
+/// spacing and the icons down to 75 % ([display], [gap]), the smaller text only down to 80 % ([text]) so none
+/// of it goes under 12 sp. Touch targets stay 48 dp. The system text size applies on top.
+class DashType {
+  DashType._(this.display, this.text);
+
+  factory DashType.forWidth(double width) {
+    final f = width / referenceWidth;
+    return DashType._(f.clamp(0.75, 1.0), f.clamp(0.8, 1.0));
+  }
+
+  factory DashType.of(BuildContext context) => DashType.forWidth(MediaQuery.sizeOf(context).width);
+
+  static const referenceWidth = 480.0;
+
+  /// Factors for the large sizes (and the spacing), and for the other text.
+  final double display, text;
+
+  /// A distance or an icon size of the reference, on this screen.
+  double gap(double dp) => dp * display;
+
+  static const _tabular = [ui.FontFeature.tabularFigures()];
+
+  double size(double sp) => sp * (sp >= 17 ? display : text);
+
+  TextStyle _t(double sp, FontWeight weight, Color color, double height, {double spacing = 0, bool tabular = false}) {
+    final style = sans(size(sp), weight, color, height);
+    return style.copyWith(
+      letterSpacing: spacing == 0 ? null : spacing * (sp >= 17 ? display : text),
+      fontFeatures: tabular ? _tabular : null,
+    );
+  }
+
+  // hero. The model name and the odometer number are a little smaller than the spec's 30 and 64 sp: in this font
+  // (wider figures than the reference's) that keeps the bike starting at 53 % of the width, as in the reference.
+  TextStyle get title => _t(28, FontWeight.w800, DashColors.onHero, 1.2, spacing: -0.5);
+  TextStyle get model => _t(27, FontWeight.w700, DashColors.onHero, 1.2, spacing: -0.3);
+  TextStyle get plate => _t(18, FontWeight.w400, DashColors.onHero90, 1.3);
+  TextStyle get switcher => _t(16, FontWeight.w500, DashColors.onHero90, 1.25);
+  TextStyle get odometerLabel => _t(16, FontWeight.w400, DashColors.onHeroLabel, 1.25);
+  TextStyle get odometer => _t(54, FontWeight.w800, DashColors.onHero, 1.0, spacing: -1.5, tabular: true);
+  TextStyle get unit => _t(32, FontWeight.w700, DashColors.onHero, 1.0);
+  TextStyle get updated => _t(15, FontWeight.w400, DashColors.onHeroDate, 1.3);
+  TextStyle get primaryButton => _t(16, FontWeight.w600, Colors.white, 1.25);
+  TextStyle get textButton => _t(16, FontWeight.w500, DashColors.onHero, 1.25);
+  TextStyle get badge => sans(11, FontWeight.w700, Colors.white, 14 / 11).copyWith(fontFeatures: _tabular);
+
+  // cards
+  TextStyle get cardTitle => _t(18, FontWeight.w700, DashColors.ink, 1.15);
+  // the count as in the reference (the spec's 44/26 sp come out larger in this font)
+  TextStyle get count => _t(38, FontWeight.w800, DashColors.ink, 1.0, tabular: true);
+  TextStyle get countUnit => _t(22, FontWeight.w500, DashColors.ink, 1.2);
+  TextStyle get cardStatus => _t(18, FontWeight.w500, DashColors.ink, 1.2);
+  TextStyle get banner => _t(16, FontWeight.w500, DashColors.ink, 1.35);
+
+  // service schedule
+  TextStyle get section => _t(26, FontWeight.w800, DashColors.ink, 1.2, spacing: -0.3);
+  TextStyle get link => _t(18, FontWeight.w600, DashColors.link, 1.2);
+  // the reference draws these a step heavier than the spec (Needs attention, the names on track)
+  TextStyle get group => _t(18, FontWeight.w700, DashColors.ink, 1.2);
+  TextStyle get groupCount => _t(18, FontWeight.w400, DashColors.muted, 1.2, tabular: true);
+  TextStyle get onTrack => _t(22, FontWeight.w700, DashColors.onTrack, 1.2);
+  TextStyle get rowName => _t(18, FontWeight.w700, DashColors.ink, 1.2);
+  TextStyle get rowNameCalm => _t(18, FontWeight.w500, DashColors.ink, 1.2);
+  TextStyle get rowDetail => _t(15, FontWeight.w400, DashColors.muted, 1.25, tabular: true);
+  TextStyle get rowStatus => _t(18, FontWeight.w700, DashColors.ink, 1.2, tabular: true);
+  TextStyle get rowKm => _t(18, FontWeight.w700, DashColors.ink, 1.2, tabular: true);
+  TextStyle get rowDate => _t(16, FontWeight.w400, DashColors.muted, 1.2, tabular: true);
+}
+
+/// Side margin of the hero (as in the reference, it does not shrink with the screen).
+const dashHeroSide = 20.0;
+
+/// The reference's side margin of the page under the hero, space between the cards and inside them, and
+/// their corners ([DashType.gap] gives them on the screen).
+const dashPageSide = 14.0;
+const dashGap = 14.0;
+const dashCardPadding = 18.0;
+const dashCardRadius = 16.0;

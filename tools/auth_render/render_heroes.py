@@ -3,13 +3,15 @@
 * auth_login: one image for every auth page (Log in, Create account, Reset password): the whole bike, 3/4
   front-left (close-ups of single parts were hard to recognise as a motorcycle at this size). The pages share
   it as a Hero, so it stays still between them. No floor shadow: the hero's hairline cuts the bike.
-* bike_sport: the same camera for the owner dashboard (assets/bikes/sport.webp, picked by the catalog's
-  motorcycle type). Nothing cuts the bike there, so it gets a soft contact shadow under the tyres.
+* dash_sport: the owner dashboard's dark hero (assets/bikes/sport.webp, picked by the catalog's motorcycle
+  type): the whole bike 3/4 front-right, facing right, a little from above, lit for a dark background (soft key
+  from the front-left, a strong cool rim from the back-right, a gentle fill, the headlight on) with silver
+  paint, and a soft contact shadow under the tyres. The hero draws its own glow behind it.
 
-Same working scene, lookdev (B2) and high-key studio as the welcome figure, with a camera of its own. The
-floor still bounces light; the camera sees it only in the shadow pass. To keep the bike from competing with
-the words around it, these renders only get a lower-contrast look, a little more exposure and a soft fill
-from the camera; the welcome lookdev itself is untouched.
+Same working scene and lookdev (B2) as the welcome figure, with a camera of its own. auth_login keeps the
+high-key studio saved in the .blend, with a lower-contrast look, a little more exposure and a soft fill from the
+camera; the dark shots switch that studio off for a rig of their own and repaint the bodywork silver for the
+shot only (nothing is saved). The floor still bounces light; the camera sees it only in the shadow pass.
 
 Two halves in one file:
 
@@ -18,7 +20,7 @@ Two halves in one file:
 
       python tools/auth_render/render_heroes.py --preview --blender "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
       python tools/auth_render/render_heroes.py --final   --blender "..."
-      options: --only auth_login,bike_sport   --export-only (reuse the render already made)
+      options: --only auth_login,dash_sport   --export-only (reuse the render already made)
 
 * Run inside Blender (started by the driver):
 
@@ -45,6 +47,9 @@ SHEET = os.path.join(ROOT, '.review', 'auth_render_sheet.png')
 DEFAULT_BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 
 STUDIO = (0xF3, 0xEE, 0xE8)
+# The dashboard's dark hero and the glow behind the bike (lib/screens/owner/dashboard_theme.dart, DashColors).
+HERO_DARK = (0x1D, 0x1E, 0x1C)
+HERO_GLOW = (0x2C, 0x2D, 0x2A)
 WEBP = dict(quality=88, alpha_quality=100, method=6)
 LOOKDEV = 'B2'
 
@@ -63,14 +68,28 @@ LOOKS = ('AgX - Base Contrast', 'Base Contrast', 'None')
 EXPOSURE = 0.08
 FILL_PER_M2 = 4.0  # camera fill, W per square metre of camera distance
 
-# Where a hero shows the image: the text column takes the left of the screen, so only the image's left part
-# is in view (VISIBLE_W of its width); the rest runs off the right edge of the screen. On the auth pages the
-# image also reaches BELOW_HAIRLINE of its height under the hero's bottom hairline.
-# lib/screens/auth/auth_kit.dart (AuthHero) and lib/screens/owner/bike_art.dart (BikeArt) place it the same way.
+# Where the auth hero shows the image: the text column takes the left of the screen, so only the image's left
+# part is in view (VISIBLE_W of its width); the rest runs off the right edge of the screen. The image also
+# reaches BELOW_HAIRLINE of its height under the hero's bottom hairline (lib/screens/auth/auth_kit.dart,
+# AuthHero). The dashboard shows its images whole (a shot's 'visible' is 1.0).
 VISIBLE_W = 0.67
 BELOW_HAIRLINE = 0.07
 
-# Contact shadow (bike_sport): the shadow pass is kept only within SHADOW_REACH (share of the image height)
+# Dark hero rig (dash_* shots), placed around the camera: watts of the soft key (front-left of the picture),
+# the cool rim (behind the bike, on the right of the picture) and the fill (from the camera, a little right);
+# the world dims to DARK_WORLD so the paint reflects a dark room, not the studio.
+DARK_KEY_W = 130
+DARK_RIM_W = 420
+DARK_FILL_W = 12
+DARK_WORLD = 0.02
+DARK_LOOK = ('AgX - Medium High Contrast', 'Medium High Contrast', 'None')
+# Silver bodywork for the dark hero (sRGB), and the headlight's light (W/m2-ish emission strength).
+SILVER = dict(base=(0.62, 0.63, 0.64), metal=0.6, rough=(0.18, 0.26), coat=1.0, coat_rough=0.05)
+HEADLIGHT = dict(color=(0.88, 0.94, 1.0), strength=3.0)
+# Parts hidden in the dark shots (the rear number plate has no text, but plates have no place in the hero).
+DARK_HIDE = ('LicensePlate',)
+
+# Contact shadow (shots with 'shadow'): the shadow pass is kept only within SHADOW_REACH (share of the image height)
 # under the bike's silhouette, softened, faded at the image edges and lightened to SHADOW_STRENGTH, so it
 # reads as the bike standing on the studio floor, not as a grey band.
 SHADOW_STRENGTH = 0.6
@@ -78,25 +97,28 @@ SHADOW_REACH = 0.05
 SHADOW_SOFTEN = 0.012
 SHADOW_FEATHER = 0.04  # share of the image width faded out at each edge
 
-# Camera shots. The camera sits on the bike's left side (+X); yaw > 0 turns it toward the front (-Y), elev lifts
-# it. 'place' frames the subject's projection in the normalized image (0..1, y up): its left edge at `left`, its
-# lowest point at `bottom` (just under the hairline, so the front wheel stands on it), at most `top` high and
-# reaching at most `right` (beyond VISIBLE_W it is cut by the screen edge). 'asset' is the folder under assets/
-# and the file name; 'size_dp' the image size in dp (exported at 2.0x and 3.0x).
-_WHOLE_BIKE = dict(target=(0.0, -0.3, 0.62), yaw=45, elev=10, lens=70, subject=None,
-                   place=dict(left=0.04, bottom=0.055, top=0.9, right=1.2))
+# Camera shots. 'side' is the side of the bike the camera is on along X (+1: the bike's left, the front on the
+# left of the picture; -1: its right, the bike facing right); yaw > 0 turns the camera toward the front (-Y), elev
+# lifts it. 'place' frames the subject's projection in the normalized image (0..1, y up): its left edge at `left`,
+# its lowest point at `bottom` (the front wheel stands there), at most `top` high and reaching at most `right`.
+# 'visible' is the share of the image width the app shows (the rest is cut by the screen edge). 'asset' is the
+# folder under assets/ and the file name; 'size_dp' the image size in dp (exported at 2.0x and 3.0x). 'dark'
+# shots use the dark hero rig and the silver paint.
+_WHOLE_BIKE = dict(target=(0.0, -0.3, 0.62), yaw=45, elev=10, lens=70, subject=None, side=1,
+                   place=dict(left=0.04, bottom=0.055, top=0.9, right=1.2), visible=VISIBLE_W, dark=False)
 SHOTS = {
     'auth_login': dict(
         _WHOLE_BIKE,
         label='Whole bike, 3/4 front-left (every auth page)',
         asset=('auth', 'auth_login'), size_dp=(240, 230), shadow=False,
     ),
-    'bike_sport': dict(
+    'dash_sport': dict(
         _WHOLE_BIKE,
-        # a little more floor under the front tyre for the shadow
-        place=dict(_WHOLE_BIKE['place'], bottom=0.09),
-        label='Same camera, contact shadow (dashboard, sport)',
-        asset=('bikes', 'sport'), size_dp=(270, 259), shadow=True,
+        target=(0.0, -0.25, 0.6), yaw=50, elev=16, lens=60, side=-1,
+        # the whole bike in the picture, with floor under the front tyre for the shadow
+        place=dict(left=0.03, bottom=0.075, top=0.97, right=0.97), visible=1.0, dark=True,
+        label='Dark hero, 3/4 front-right (sport)',
+        asset=('bikes', 'sport'), size_dp=(208, 216), shadow=True,
     ),
 }
 
@@ -161,7 +183,7 @@ def blender_main(argv):
                                   'resolution': [w, h]}))
 
     meshes = C.bike_meshes()
-    lookdev.apply(meshes, LOOKDEV)
+    mats = lookdev.apply(meshes, LOOKDEV)
     for o in meshes:
         o.hide_render = False
         o.visible_camera = True
@@ -194,6 +216,79 @@ def blender_main(argv):
     fill = bpy.data.objects.new('AuthFill', fill_data)
     sc.collection.objects.link(fill)
 
+    # the dark hero: its own rig instead of the studio saved in the .blend, silver paint, the headlight on
+    studio_rig = [o for o in bpy.data.objects if o.type == 'LIGHT' and o is not fill] + \
+        [o for o in bpy.data.objects if o.name == 'NegativeFill']
+
+    def area(name, size, size_y, color):
+        d = bpy.data.lights.new(name, 'AREA')
+        d.shape = 'RECTANGLE'
+        d.size, d.size_y = size, size_y
+        d.color = color
+        ob = bpy.data.objects.new(name, d)
+        sc.collection.objects.link(ob)
+        return ob
+
+    dark_key = area('DarkKey', 1.6, 1.2, (1.0, 0.97, 0.93))
+    dark_rim = area('DarkRim', 0.4, 2.2, (0.82, 0.9, 1.0))
+    dark_fill = area('DarkFill', 3.0, 2.0, (0.95, 0.97, 1.0))
+    dark_rig = [dark_key, dark_rim, dark_fill]
+    world_bg = sc.world.node_tree.nodes['Background'] if sc.world and sc.world.use_nodes else None
+    paint = mats['paint'].node_tree.nodes
+    paint_bsdf = paint['Principled BSDF']
+    paint_range = next(n for n in paint if n.type == 'MAP_RANGE')
+    led = mats['led'].node_tree.nodes['Principled BSDF']
+    hidden = [o for o in meshes if o['part'] in DARK_HIDE]
+
+    def remember(sock):
+        v = sock.default_value
+        return tuple(v) if hasattr(v, '__len__') else v
+
+    saved = dict(
+        look=sc.view_settings.look, exposure=sc.view_settings.exposure,
+        world=(remember(world_bg.inputs['Color']), world_bg.inputs['Strength'].default_value) if world_bg else None,
+        paint={k: remember(paint_bsdf.inputs[k]) for k in ('Base Color', 'Metallic', 'Coat Weight', 'Coat Roughness')},
+        paint_range=(paint_range.inputs['To Min'].default_value, paint_range.inputs['To Max'].default_value),
+        led={k: remember(led.inputs[k]) for k in ('Emission Color', 'Emission Strength')},
+    )
+
+    def style(dark):
+        for o in studio_rig:
+            o.hide_render = dark
+        for o in dark_rig:
+            o.hide_render = not dark
+        fill.hide_render = dark
+        for o in hidden:
+            o.hide_render = dark
+        if dark:
+            for look in DARK_LOOK:
+                try:
+                    sc.view_settings.look = look
+                    break
+                except TypeError:
+                    continue
+            sc.view_settings.exposure = 0.0
+            if world_bg:
+                world_bg.inputs['Color'].default_value = (0.5, 0.52, 0.55, 1.0)
+                world_bg.inputs['Strength'].default_value = DARK_WORLD
+            paint_bsdf.inputs['Base Color'].default_value = (*lookdev.srgb_to_linear(SILVER['base']), 1.0)
+            paint_bsdf.inputs['Metallic'].default_value = SILVER['metal']
+            paint_bsdf.inputs['Coat Weight'].default_value = SILVER['coat']
+            paint_bsdf.inputs['Coat Roughness'].default_value = SILVER['coat_rough']
+            paint_range.inputs['To Min'].default_value, paint_range.inputs['To Max'].default_value = SILVER['rough']
+            led.inputs['Emission Color'].default_value = (*HEADLIGHT['color'], 1.0)
+            led.inputs['Emission Strength'].default_value = HEADLIGHT['strength']
+        else:
+            sc.view_settings.look = saved['look']
+            sc.view_settings.exposure = saved['exposure']
+            if world_bg:
+                world_bg.inputs['Color'].default_value, world_bg.inputs['Strength'].default_value = saved['world']
+            for k, v in saved['paint'].items():
+                paint_bsdf.inputs[k].default_value = v
+            paint_range.inputs['To Min'].default_value, paint_range.inputs['To Max'].default_value = saved['paint_range']
+            for k, v in saved['led'].items():
+                led.inputs[k].default_value = v
+
     times = {}
     for name in names:
         shot = SHOTS[name]
@@ -203,7 +298,9 @@ def blender_main(argv):
         cam_data.shift_x = cam_data.shift_y = 0
         target = Vector(shot['target'])
         yaw, el = math.radians(shot['yaw']), math.radians(shot['elev'])
-        view = Vector((C.CAMERA_SIDE * math.cos(yaw) * math.cos(el), -math.sin(yaw) * math.cos(el), math.sin(el)))
+        side = shot['side'] * C.CAMERA_SIDE
+        view = Vector((side * math.cos(yaw) * math.cos(el), -math.sin(yaw) * math.cos(el), math.sin(el)))
+        style(shot['dark'])
         subject = meshes if shot['subject'] is None else [o for o in meshes if o['part'] in shot['subject']]
         pts = []
         for o in subject:
@@ -236,12 +333,23 @@ def blender_main(argv):
             bpy.context.view_layer.update()
         x0, x1, y0, y1 = bounds()
         print(f'FRAME {name}: dist {dist:.2f} m, shift {cam_data.shift_x:.3f}/{cam_data.shift_y:.3f}, '
-              f'subject x {x0:.2f}..{x1:.2f} y {y0:.2f}..{y1:.2f}')
+              f'subject x {x0:.2f}..{x1:.2f} y {y0:.2f}..{y1:.2f}, look {sc.view_settings.look}')
 
         # soft fill from just above the camera
         fill.location = cam.location + Vector((0, 0, 0.25 * dist))
         fill.rotation_euler = (target - fill.location).to_track_quat('-Z', 'Y').to_euler()
         fill_data.energy = FILL_PER_M2 * dist * dist
+        if shot['dark']:
+            # around the camera: f toward the bike, r to the right of the picture
+            f = (target - cam.location).normalized()
+            r = f.cross(Vector((0, 0, 1))).normalized()
+            up = Vector((0, 0, 1))
+            for ob, pos, watts in ((dark_key, target - f * 2.2 - r * 2.2 + up * 1.8, DARK_KEY_W),
+                                   (dark_rim, target + f * 2.4 + r * 1.6 + up * 1.2, DARK_RIM_W),
+                                   (dark_fill, target - f * 4.0 + r * 0.8 + up * 0.4, DARK_FILL_W)):
+                ob.location = pos
+                ob.rotation_euler = (target - pos).to_track_quat('-Z', 'Y').to_euler()
+                ob.data.energy = watts
 
         sc.render.filepath = os.path.join(out_dir, f'{name}.png')
         t = time.time()
@@ -373,7 +481,8 @@ def verify(names):
         if total > budget:
             problems.append(f'assets/{folder} total {total / 1024:.0f} KB > {budget / 1024 / 1024:.1f} MB')
     for name in names:
-        shadow = SHOTS[name]['shadow']
+        shot = SHOTS[name]
+        shadow = shot['shadow']
         for s, path in asset_paths(name).items():
             size = os.path.getsize(path)
             if size > 200 * 1024:
@@ -386,7 +495,8 @@ def verify(names):
             magenta = (rgb[..., 0] > 0.8) & (rgb[..., 1] < 0.25) & (rgb[..., 2] > 0.8) & (al > 0.5)
             if magenta.sum() > 0:
                 problems.append(f'{path}: {int(magenta.sum())} magenta pixels (missing texture)')
-            # halo: a semi-transparent edge pixel much lighter than the solid pixels next to it
+            # halo: a semi-transparent edge pixel much lighter than the solid pixels next to it (not for the dark
+            # shots: their rim light makes the edge the lightest part on purpose)
             lum = rgb @ np.array([0.2126, 0.7152, 0.0722])
             solid = al > 0.95
             pad = np.pad(np.where(solid, lum, np.nan), 2, constant_values=np.nan)
@@ -396,12 +506,13 @@ def verify(names):
                 near = np.nanmax(stack, axis=0)
             edge = (al > 0.05) & (al < 0.6) & ~np.isnan(near)
             halo = edge & (lum > near + 0.25)
-            if edge.sum() and halo.sum() / edge.sum() > 0.01:
+            if not shot['dark'] and edge.sum() and halo.sum() / edge.sum() > 0.01:
                 problems.append(f'{path}: light halo on {halo.sum() / edge.sum():.1%} of the edge')
-            # the edges in view: top and left, and the bottom too where no hairline cuts the image
+            # the edges in view: top and left, the bottom too where no hairline cuts the image, and the right when
+            # the image is shown whole
             shown = al.shape[0] if shadow else round(al.shape[0] * (1 - BELOW_HAIRLINE))
-            seen_w = round(al.shape[1] * VISIBLE_W)
-            edges = [al[0, :seen_w].max(), al[:shown, 0].max()] + ([al[-1, :seen_w].max()] if shadow else [])
+            seen_w = round(al.shape[1] * shot['visible'])
+            edges = [al[0, :seen_w].max(), al[:shown, 0].max()] + ([al[-1, :seen_w].max()] if shadow else []) +                 ([al[:, -1].max()] if shot['visible'] >= 1 else [])
             if max(edges) > 0.02:
                 problems.append(f'{path}: the image touches an edge that is in view (a hard cut)')
     return totals, problems
@@ -426,23 +537,33 @@ def contact_sheet(names, quality):
     x = pad
     for name in names:
         w3, h3 = sizes[name]
-        shadow = SHOTS[name]['shadow']
+        shot = SHOTS[name]
+        shadow = shot['shadow']
         y = pad + label_h
         draw.text((x, pad), f'{name} ({quality})', fill=(0x1E, 0x1A, 0x17), font=font)
-        draw.text((x, pad + 30), SHOTS[name]['label'], fill=(0x6F, 0x68, 0x62), font=font)
-        tile = Image.new('RGB', (w3, h3), STUDIO)
-        d = ImageDraw.Draw(tile)
-        # the hero disc: 190/232 of the image height across, centred 90/240 in and 100/230 down
-        r = 95 / 232 * h3
-        cx, cy = 90 / 240 * w3, 100 / 230 * h3
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=peach)
+        draw.text((x, pad + 30), shot['label'], fill=(0x6F, 0x68, 0x62), font=font)
+        if shot['dark']:
+            # the dashboard's dark hero with its glow (about 60 % of a phone's width around the bike's middle)
+            yy, xx = np.mgrid[0:h3, 0:w3].astype(np.float64)
+            t = np.clip(np.hypot(xx - w3 / 2, yy - h3 / 2) / (0.9 * w3), 0, 1)
+            mix = (1 - t * t * (3 - 2 * t))[..., None]
+            tile = Image.fromarray(np.round(np.array(HERO_DARK) * (1 - mix) + np.array(HERO_GLOW) * mix)
+                                   .astype(np.uint8), 'RGB')
+        else:
+            tile = Image.new('RGB', (w3, h3), STUDIO)
+            d = ImageDraw.Draw(tile)
+            # the auth hero disc: 190/232 of the image height across, centred 90/240 in and 100/230 down
+            r = 95 / 232 * h3
+            cx, cy = 90 / 240 * w3, 100 / 230 * h3
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=peach)
         img = Image.open(asset_paths(name)[3]).convert('RGBA')
         tile.paste(img, (0, 0), img)
         # what the hero does not show: right of the visible share, under the hairline (auth only)
         veil = Image.new('RGBA', (w3, h3), (0, 0, 0, 0))
         vd = ImageDraw.Draw(veil)
-        vx, vy = int(w3 * VISIBLE_W), h3 if shadow else int(h3 * (1 - BELOW_HAIRLINE))
-        vd.rectangle((vx, 0, w3, h3), fill=STUDIO + (170,))
+        vx, vy = int(w3 * shot['visible']), h3 if shadow else int(h3 * (1 - BELOW_HAIRLINE))
+        if vx < w3:
+            vd.rectangle((vx, 0, w3, h3), fill=STUDIO + (170,))
         if not shadow:
             vd.rectangle((0, vy, vx, h3), fill=STUDIO + (170,))
             vd.line((0, vy, vx, vy), fill=(0xCF, 0xC3, 0xB5, 255), width=3)
@@ -454,11 +575,11 @@ def contact_sheet(names, quality):
         cw, ch = w3 // 4, zh // 2
         best, bx, by = -1, 0, 0
         for yy in range(0, vy - ch, ch // 2):
-            for xx in range(0, int(w3 * VISIBLE_W) - cw, cw // 2):
+            for xx in range(0, int(w3 * shot['visible']) - cw, cw // 2):
                 v = a[yy:yy + ch, xx:xx + cw].std()
                 if v > best:
                     best, bx, by = v, xx, yy
-        crop = Image.new('RGB', (cw, ch), STUDIO)
+        crop = Image.new('RGB', (cw, ch), HERO_DARK if shot['dark'] else STUDIO)
         part = img.crop((bx, by, bx + cw, by + ch))
         crop.paste(part, (0, 0), part)
         sheet.paste(crop.resize((cw * 2, ch * 2), Image.NEAREST), (x, y + h3 + pad))
