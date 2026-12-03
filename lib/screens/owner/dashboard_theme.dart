@@ -26,14 +26,25 @@ class DashColors {
   static const muted = Color(0xFF4F4E4B);
 
   /// Status words (text) and the bars in front of the rows, as measured in the reference (solid shapes where
-  /// there are some: the bars, the check circle). They are darker than the spec's #A4110D, #B35701, #C8650A and
-  /// #2F6B1F; the reference wins.
+  /// there are some: the bars, the check circle). They are darker than the spec's #A4110D, #C8650A and #2F6B1F;
+  /// the reference wins.
   static const overdue = Color(0xFF880404);
   static const overdueBar = Color(0xFF981310);
-  static const dueSoon = Color(0xFF9D4804);
-  static const dueSoonBar = Color(0xFFAD5406);
+
+  /// Due soon is amber, not orange: orange is kept for what can be tapped (the buttons, the links, the badge).
+  /// The text is 5.9:1 on white.
+  static const dueSoon = Color(0xFF8A5A00);
+  static const dueSoonBar = Color(0xFFC08A1E);
   static const onTrack = Color(0xFF2E4D18);
   static const link = Color(0xFFB04100);
+
+  /// The statuses on the dark band (the health bar of Components).
+  static const onHeroOverdue = Color(0xFFE0483B);
+  static const onHeroDueSoon = Color(0xFFE0A23B);
+  static const onHeroOnTrack = Color(0xFF4CAF62);
+
+  /// The empty part of a progress track.
+  static const track = Color(0xFFECE9E4);
 
   /// White with alpha on the hero (plate and year, Switch, the Odometer label, the date of the reading).
   static const onHero = Colors.white;
