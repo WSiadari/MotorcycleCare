@@ -203,6 +203,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         previousOdometer: previous,
                         updatedAt: moto.odometerUpdatedAt,
                         shot: BikeArt.of(cat.motorcycleType),
+                        heroTag: bikeHeroTag(moto.motorcycleId),
                         unread: app.unreadReminders(moto),
                         onProfile: () => _push(OwnerProfileScreen.route()),
                         onReminders: () => showReminders(context),

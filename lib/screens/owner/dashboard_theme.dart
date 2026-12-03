@@ -45,6 +45,30 @@ class DashColors {
   /// read dimmer than the reference).
   static final onHeroLabel = Colors.white.withValues(alpha: 0.9);
   static final onHeroDate = Colors.white.withValues(alpha: 0.82);
+
+  // My motorcycles (the list before a dashboard), from its reference (.review/reference/motorcycles_mockup.html)
+
+  /// The subtitle on the band ("2 motorcycles · 1 needs service"), the profile button's ring, and the type
+  /// written large on a photo panel without a photo (decoration: the type is also in the line under the name).
+  static final onHero72 = Colors.white.withValues(alpha: 0.72);
+  static final onHeroRing = Colors.white.withValues(alpha: 0.22);
+  static final typeMark = Colors.white.withValues(alpha: 0.07);
+
+  /// The dots of the status pill and the bar of an on-track motorcycle (the overdue and due-soon ones use
+  /// [overdueBar] and [dueSoonBar]).
+  static const overdueDot = Color(0xFFB02E25);
+  static const onTrackDot = Color(0xFF2F8A40);
+
+  /// Secondary text on the cards ("Matic · 2023", "1 more due soon"), and the chevron.
+  static const secondary = Color(0xFF6F6862);
+
+  /// The line above a card's status line, and the outline of Add motorcycle.
+  static const hairline = Color(0xFFEEECE8);
+  static const outline = Color(0xFFCFCBC4);
+
+  /// The plate chip: white letters on black, as on an Indonesian plate.
+  static const plate = Color(0xFF111111);
+  static const plateBorder = Color(0xFF444444);
 }
 
 /// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about
@@ -54,14 +78,18 @@ class DashColors {
 class DashType {
   DashType._(this.display, this.text);
 
-  factory DashType.forWidth(double width) {
-    final f = width / referenceWidth;
+  /// [reference]: the width the reference of the screen is drawn at (the dashboard's [referenceWidth]; My
+  /// motorcycles is drawn at [listReferenceWidth]).
+  factory DashType.forWidth(double width, {double reference = referenceWidth}) {
+    final f = width / reference;
     return DashType._(f.clamp(0.75, 1.0), f.clamp(0.8, 1.0));
   }
 
-  factory DashType.of(BuildContext context) => DashType.forWidth(MediaQuery.sizeOf(context).width);
+  factory DashType.of(BuildContext context, {double reference = referenceWidth}) =>
+      DashType.forWidth(MediaQuery.sizeOf(context).width, reference: reference);
 
   static const referenceWidth = 480.0;
+  static const listReferenceWidth = 360.0;
 
   /// Factors for the large sizes (and the spacing), and for the other text.
   final double display, text;
@@ -71,10 +99,19 @@ class DashType {
 
   static const _tabular = [ui.FontFeature.tabularFigures()];
 
+  /// Line height of the font's own metrics (ascender + descender), as CSS's "normal".
+  static const normal = 1.26;
+
   double size(double sp) => sp * (sp >= 17 ? display : text);
 
-  TextStyle _t(double sp, FontWeight weight, Color color, double height, {double spacing = 0, bool tabular = false}) {
-    final style = sans(size(sp), weight, color, height);
+  TextStyle _t(double sp, FontWeight weight, Color color, double height, {double spacing = 0, bool tabular = false}) =>
+      style(sp, weight, color, height: height, spacing: spacing, tabular: tabular);
+
+  /// The app's font at [sp] on this screen ([size]); without [height], the font's own line height ([normal], as
+  /// CSS's "normal" in an HTML reference; a style without a height would take the theme's 1.43).
+  TextStyle style(double sp, FontWeight weight, Color color,
+      {double? height, double spacing = 0, bool tabular = false}) {
+    final style = sans(size(sp), weight, color, height ?? normal);
     return style.copyWith(
       letterSpacing: spacing == 0 ? null : spacing * (sp >= 17 ? display : text),
       fontFeatures: tabular ? _tabular : null,

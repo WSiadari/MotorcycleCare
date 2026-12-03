@@ -175,6 +175,7 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
           Helper(_pickerOpen
               ? 'Catalog is managed by Admin. Pick type, make, model and year.'
               : 'Tap to choose from the Admin catalog.'),
+        const Note('Motorcycle types come from the catalog managed by Admin.'),
       ]),
       if (selected != null)
         CardBox(

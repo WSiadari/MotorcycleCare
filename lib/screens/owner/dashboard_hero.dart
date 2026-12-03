@@ -31,6 +31,7 @@ class DashboardHero extends StatefulWidget {
     this.previousOdometer,
     required this.updatedAt,
     this.shot,
+    this.heroTag,
     this.unread = 0,
     required this.onProfile,
     required this.onReminders,
@@ -47,6 +48,9 @@ class DashboardHero extends StatefulWidget {
 
   /// The image of the motorcycle's type ([BikeArt.of]), or null.
   final BikeShot? shot;
+
+  /// The [Hero] tag of the image ([bikeHeroTag]): it flies in from the motorcycle's card in My motorcycles.
+  final Object? heroTag;
 
   /// Unread reminders (the badge on the bell).
   final int unread;
@@ -176,7 +180,7 @@ class DashboardHeroState extends State<DashboardHero> with SingleTickerProviderS
                   right: width * (1 - DashboardHero.artEnd),
                   top: 0,
                   bottom: 0,
-                  child: ExcludeSemantics(child: _HeroArt(shot: g.art!, reduced: reduced)),
+                  child: ExcludeSemantics(child: _HeroArt(shot: g.art!, reduced: reduced, heroTag: w.heroTag)),
                 ),
               Padding(
                 padding: const EdgeInsets.only(left: dashHeroSide),
@@ -321,14 +325,18 @@ class _GlowPainter extends CustomPainter {
 /// the box allows, its right end on the box's right, the floor under its front tyre on the line of the reading's
 /// date. The image fades in once loaded and cross-fades when the type changes.
 class _HeroArt extends StatelessWidget {
-  const _HeroArt({required this.shot, required this.reduced});
+  const _HeroArt({required this.shot, required this.reduced, this.heroTag});
 
   final BikeShot shot;
   final bool reduced;
+  final Object? heroTag;
 
   /// The front tyre stands this far above the bottom of the text block (on the date's baseline, not under
   /// its descenders).
   static const groundLift = 3.0;
+
+  /// The image under its [Hero] tag, if it has one.
+  Widget _hero(Widget image) => heroTag == null ? image : Hero(tag: heroTag!, child: image);
 
   @override
   Widget build(BuildContext context) {
@@ -345,24 +353,26 @@ class _HeroArt extends StatelessWidget {
           top: top,
           width: w,
           height: h,
-          child: AnimatedSwitcher(
-            duration: reduced ? Duration.zero : Motion.short,
-            child: Image.asset(
-              shot.asset,
-              key: ValueKey(shot.asset),
-              width: w,
-              height: h,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
-              excludeFromSemantics: true,
-              frameBuilder: (context, child, frame, sync) => sync
-                  ? child
-                  : AnimatedOpacity(
-                      opacity: frame == null ? 0 : 1,
-                      duration: reduced ? Duration.zero : Motion.medium,
-                      curve: Motion.decelerate,
-                      child: child,
-                    ),
+          child: _hero(
+            AnimatedSwitcher(
+              duration: reduced ? Duration.zero : Motion.short,
+              child: Image.asset(
+                shot.asset,
+                key: ValueKey(shot.asset),
+                width: w,
+                height: h,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                excludeFromSemantics: true,
+                frameBuilder: (context, child, frame, sync) => sync
+                    ? child
+                    : AnimatedOpacity(
+                        opacity: frame == null ? 0 : 1,
+                        duration: reduced ? Duration.zero : Motion.medium,
+                        curve: Motion.decelerate,
+                        child: child,
+                      ),
+              ),
             ),
           ),
         ),

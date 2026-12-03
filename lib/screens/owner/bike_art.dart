@@ -21,6 +21,9 @@ class BikeShot {
   final bool backdrop;
 }
 
+/// The [Hero] tag of a motorcycle's photo: it flies from its card in My motorcycles into its dashboard.
+String bikeHeroTag(String motorcycleId) => 'bike-$motorcycleId';
+
 /// The dashboard's bike images, one per motorcycle type (never per make or model), from `assets/bikes/`.
 /// See docs/ASSETS.md for where each comes from. A type without an image gets the hero's glow alone.
 class BikeArt {

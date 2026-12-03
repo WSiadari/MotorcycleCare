@@ -53,6 +53,8 @@ const _paths = <String, String>{
   'image': '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   'phone': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
   'plate': '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 10h4"/><path d="M6 14h8"/>',
+  // Tabler Icons "motorbike" (MIT): 'bike' above is a bicycle
+  'motorbike': '<circle cx="5" cy="16" r="3"/><circle cx="19" cy="16" r="3"/><path d="M7.5 14h5l4-4H6"/><path d="M7.5 14l4-4"/><path d="M13 6h2l1.5 3l2 4"/>',
 };
 
 String _hex(Color c) {
