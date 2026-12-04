@@ -113,9 +113,9 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
       await tester.tap(scheduleRow('attention-gear'));
       await settle(tester, rounds: 3);
-      await tester.ensureVisible(find.text('Record Maintenance'));
+      await tester.ensureVisible(find.text('Record maintenance'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Record Maintenance'));
+      await tester.tap(find.text('Record maintenance'));
       await settle(tester, rounds: 3);
       expect(tester.widget<RecordMaintenanceScreen>(find.byType(RecordMaintenanceScreen)).preselected, {'gear'});
     });
@@ -481,9 +481,9 @@ void main() {
       final app = await pumpDashboard(tester);
       await tester.tap(scheduleRow('attention-gear'));
       await settle(tester, rounds: 3);
-      await tester.ensureVisible(find.text('Record Maintenance'));
+      await tester.ensureVisible(find.text('Record maintenance'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Record Maintenance'));
+      await tester.tap(find.text('Record maintenance'));
       await settle(tester, rounds: 3);
       await tester.tap(find.text('Myself'));
       await tester.pump();

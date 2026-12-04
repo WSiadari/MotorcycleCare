@@ -99,6 +99,23 @@ class DashColors {
   static const tag = Color(0xFFF3F1EE);
   static const accentSoft = Color(0xFFFCEFE6);
   static const selfAvatar = Color(0xFFECE9E4);
+
+  // Component detail, from its reference (.review/reference/component_detail_mockup.html)
+
+  /// The headline on the band ("250 km overdue"), by status: lighter than [onHeroOverdue] and the others so
+  /// that text reaches 4.5:1 on [hero].
+  static const onHeroOverdueText = Color(0xFFFF8A7A);
+  static const onHeroDueSoonText = Color(0xFFF2B652);
+  static const onHeroOnTrackText = Color(0xFF7FD18F);
+
+  /// The empty part of a progress track on the band.
+  static final onHeroTrack = Colors.white.withValues(alpha: 0.14);
+
+  /// The reminder line: overdue and due soon (text and icon in [overdue] and [dueSoon]).
+  static const overdueSoft = Color(0xFFFFF4F2);
+  static const overdueSoftBorder = Color(0xFFF3D3CE);
+  static const dueSoonSoft = Color(0xFFFFF8EC);
+  static const dueSoonSoftBorder = Color(0xFFF0DDB5);
 }
 
 /// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about
