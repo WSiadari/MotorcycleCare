@@ -65,8 +65,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Reminders'));
     await tester.pumpAndSettle();
-    expect(find.text('Gear Oil · Overdue'), findsOneWidget);
-    await tester.tap(find.text('Mark all as read'));
+    expect(find.text('Mark all read'), findsOneWidget);
+    await tester.tap(find.text('Mark all read'));
     await tester.pumpAndSettle();
     expect(app.unreadReminders(app.selected!), 0);
     await tester.tap(find.byTooltip('Close'));

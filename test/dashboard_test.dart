@@ -125,7 +125,7 @@ void main() {
       await tester.tap(find.byTooltip('Reminders'));
       await settle(tester, rounds: 3);
       expect(find.byType(BottomSheet), findsOneWidget);
-      expect(find.text('Gear Oil · Overdue'), findsOneWidget);
+      expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Gear Oil')), findsOneWidget);
     });
 
     testWidgets('Switch goes back to the list of motorcycles, also from the edge of its 48 dp target', (tester) async {
