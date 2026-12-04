@@ -127,6 +127,11 @@ class DashColors {
 
   /// The hints inside the form fields ("AHASS Sudirman", "e.g. Replaced gear oil (120 ml)").
   static const fieldHint = Color(0xFF9A948C);
+
+  // Reminders sheet, from its reference (.review/reference/reminders_mockup.html)
+
+  /// The background of a reminder card that has been read.
+  static const readCard = Color(0xFFFAF9F7);
 }
 
 /// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about
