@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
@@ -11,6 +8,9 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/common.dart';
 import 'component_detail_screen.dart';
 import '../auth/welcome_screen.dart';
+
+// The receipt opens full screen (receipt_viewer.dart); it is still opened through this library.
+export 'receipt_viewer.dart' show showReceipt;
 
 /// Reminders sheet.
 /// Lists the reminders stored for this motorcycle (reminders table, newest first). Opening one marks it read.
@@ -151,93 +151,6 @@ class _RateSheetState extends State<_RateSheet> {
       if (_error != null) ErrorBanner(_error!),
       AppButton('Send Review', busy: _busy, onPressed: _send),
     ]);
-  }
-}
-
-/// Service receipt sheet.
-Future<void> showReceipt(BuildContext context, ServiceRecord record) {
-  final app = AppScope.read(context);
-  final moto = app.selected!;
-  final receipt = record.receipt!;
-  return showAppSheet(context, title: 'Service receipt', children: (_) {
-    return [
-      Text(receipt.isSample ? '${receipt.fileName} · sample receipt' : receipt.fileName,
-          style: ts(12, regular, AppColors.muted)),
-      if (receipt.localPath != null && File(receipt.localPath!).existsSync())
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.file(File(receipt.localPath!), fit: BoxFit.contain),
-        )
-      else if (receipt.storagePath != null)
-        _OnlineReceipt(receipt: receipt, app: app)
-      else
-        _SampleReceipt(moto: moto, record: record, app: app),
-    ];
-  });
-}
-
-class _SampleReceipt extends StatelessWidget {
-  const _SampleReceipt({required this.moto, required this.record, required this.app});
-
-  final Motorcycle moto;
-  final ServiceRecord record;
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = <(String, int)>[
-      for (final k in record.componentKeys)
-        (MockData.receiptLabels[k] ?? k, MockData.samplePrice(app.catalogOf(moto).motorcycleType, k)),
-      if (record.byMechanic) ('Labour', MockData.labourFee),
-    ];
-    final total = lines.fold<int>(0, (a, l) => a + l.$2);
-    return CardBox(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
-        Text(record.workshopName ?? 'Self service', style: ts(15, bold)),
-        Text('${fmtDate(record.serviceDate)} · ${moto.plateNumber} · ${fmtKm(record.odometerKm)}',
-            style: ts(12, regular, AppColors.muted)),
-        for (final l in lines) InfoRow(l.$1, fmtRupiah(l.$2)),
-        InfoRow('Total', fmtRupiah(total), valueColor: AppColors.accentStrong),
-      ]),
-    );
-  }
-}
-
-/// Receipt stored in Supabase Storage, shown through a temporary signed link.
-class _OnlineReceipt extends StatefulWidget {
-  const _OnlineReceipt({required this.receipt, required this.app});
-
-  final ServiceReceipt receipt;
-  final AppState app;
-
-  @override
-  State<_OnlineReceipt> createState() => _OnlineReceiptState();
-}
-
-class _OnlineReceiptState extends State<_OnlineReceipt> {
-  late final Future<String?> _url = widget.app.backend.receiptUrl(widget.receipt);
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<String?>(
-      future: _url,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) return const LoadingBox();
-        final url = snap.data;
-        if (snap.hasError || url == null) {
-          return const ErrorBanner('The receipt could not be loaded. Check your internet connection.');
-        }
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.network(
-            url,
-            fit: BoxFit.contain,
-            loadingBuilder: (_, child, progress) => progress == null ? child : const LoadingBox(),
-            errorBuilder: (_, __, ___) => const ErrorBanner('The receipt image could not be opened.'),
-          ),
-        );
-      },
-    );
   }
 }
 
