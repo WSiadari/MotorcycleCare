@@ -116,6 +116,17 @@ class DashColors {
   static const overdueSoftBorder = Color(0xFFF3D3CE);
   static const dueSoonSoft = Color(0xFFFFF8EC);
   static const dueSoonSoftBorder = Color(0xFFF0DDB5);
+
+  // Record maintenance, from its reference (.review/reference/record_maintenance_mockup.html)
+
+  /// The border of an unselected checkbox, and the status pills of a component's row (the pill's text is
+  /// [overdue] / [dueSoon]).
+  static const checkboxBorder = Color(0xFFBDB8B0);
+  static const overduePill = Color(0xFFFDECEA);
+  static const dueSoonPill = Color(0xFFFBF1DC);
+
+  /// The hints inside the form fields ("AHASS Sudirman", "e.g. Replaced gear oil (120 ml)").
+  static const fieldHint = Color(0xFF9A948C);
 }
 
 /// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about
