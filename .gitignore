@@ -72,3 +72,5 @@ __pycache__/
 test/_tune/out/
 
 test/_tune/
+
+test/failures/

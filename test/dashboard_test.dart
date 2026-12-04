@@ -485,11 +485,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Record maintenance'));
       await settle(tester, rounds: 3);
+      // "Who did the work?" is the third card of the form now: scroll to it like the owner does
+      await tester.ensureVisible(find.text('Myself'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Myself'));
       await tester.pump();
-      await tester.ensureVisible(find.text('Save Maintenance Record'));
+      await tester.ensureVisible(find.text('Save maintenance record'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save Maintenance Record'));
+      await tester.tap(find.text('Save maintenance record'));
       await settle(tester, rounds: 3);
       expect(find.text('Maintenance saved'), findsOneWidget);
       final nav = tester.state<NavigatorState>(find.byType(Navigator));
