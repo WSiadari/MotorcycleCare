@@ -57,8 +57,8 @@ void main() {
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.text('Odometer History'), findsOneWidget);
-    expect(find.text('Registration'), findsOneWidget);
+    expect(find.text('Odometer'), findsOneWidget);
+    expect(find.text('Starting reading'), findsOneWidget);
     expect(find.text('8,450 km'), findsWidgets);
     await tester.pageBack();
     await tester.pumpAndSettle();
