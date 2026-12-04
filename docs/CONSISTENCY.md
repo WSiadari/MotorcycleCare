@@ -32,7 +32,7 @@ class, method, dan tabel database MotorcycleCare.
 | Manage Profile & Notification Settings | Owner | `owner/profile_screen.dart` | `updateMyProfile(fullName, phone, …, notificationEnabled)` |
 | Rate Mechanic Service | Owner | `owner/history_screen.dart`, `owner/sheets.dart` (`showRateMechanic`) | `canRate(r)`, `rateMechanic(record, rating, comment)` |
 | View Maintenance History | Owner, Mechanic | `owner/history_screen.dart`, `mechanic/mech_flow.dart` (`MechHistoryScreen`) | `recordsFor(m)`, `myServices` |
-| Record Maintenance | Owner, Mechanic | `owner/record_maintenance_screen.dart` (tombol *Record Maintenance* di Component detail, yang dibuka dari baris *Service schedule* di dashboard atau dari Component Status), `mechanic/mech_flow.dart` | `saveRecord(...)`, `saveService(d)` |
+| Record Maintenance | Owner, Mechanic | `owner/record_maintenance_screen.dart` (tombol *Record maintenance* di Component detail, *Record service* dan *Log this service* di Components, *Record service* di Service history), `mechanic/mech_flow.dart` | `saveRecord(...)`, `saveService(d)` |
 | Attach Service Receipt «extend» Record Maintenance | — | dua layar di atas dan `AttachReceiptScreen` | `ServiceReceipt.validateFile(fileName, sizeBytes)` |
 | Notify Owner «extend» Record Maintenance | (Mechanic) | `ReviewServiceScreen` (switch Notify owner) | `saveService(d)` → `saveRecord(…, syncReminders: d.notifyOwner)` |
 | Search Motorcycle | Mechanic | `mechanic/mechanic_shell.dart` (`SearchTab`) | `findByPlate(plateNumber)` |
@@ -63,13 +63,14 @@ ulang, tidak ada yang ditulis langsung di kode.
 | *History* (ikon jam; dibacakan "Odometer history") | View Odometer History | `OdometerHistoryScreen` (`readingsFor(m)`) |
 | Kartu *Component status* (jumlah komponen; "N overdue", "N due soon" atau "All on track") | View Component Status «include» Calculate Maintenance Status | `ComponentStatusScreen`, `statusesFor(m)` |
 | Kartu *Maintenance history* (jumlah record) | View Maintenance History | `HistoryScreen`, `recordsFor(m)` |
-| Kartu *Service schedule*: *Needs attention* (overdue, lalu due soon; satu baris per komponen) dan *On track* (komponen dengan km dan tanggal servis berikutnya yang sama berbagi satu baris) | View Maintenance Schedule «include» Calculate Maintenance Status | `statusesFor(m)` → `ComponentStatus.calculate`; baris → `ComponentDetailScreen` (baris gabungan → komponen pertama), dan dari sana *Record Maintenance* |
+| Kartu *Service schedule*: *Needs attention* (overdue, lalu due soon; satu baris per komponen) dan *On track* (komponen dengan km dan tanggal servis berikutnya yang sama berbagi satu baris) | View Maintenance Schedule «include» Calculate Maintenance Status | `statusesFor(m)` → `ComponentStatus.calculate`; baris → `ComponentDetailScreen` (baris gabungan → komponen pertama), dan dari sana *Record maintenance* |
 | *See all* | View Component Status | `ComponentStatusScreen` |
 | Banner *serviced today* | (hasil Record Maintenance) | `servicedToday(m)` |
 | Tarik untuk memuat ulang | — | `AppState.refresh()` |
 
 Mencatat servis tidak lagi punya kartu sendiri di dashboard: Owner membuka komponennya (baris jadwal atau Component
-Status) lalu *Record Maintenance*. Gambar motor di hero dipilih menurut tipe katalog (`BikeArt.of(motorcycleType)`);
+Status) lalu *Record maintenance*, atau memakai *Record service* / *Log this service* di Components dan *Record service*
+di Service history. Gambar motor di hero dipilih menurut tipe katalog (`BikeArt.of(motorcycleType)`);
 lihat `docs/ASSETS.md`.
 
 ## 3. Class Diagram
@@ -115,7 +116,7 @@ lihat `docs/ASSETS.md`.
 | View Maintenance Schedule → View Component Status | `DashboardScreen`, `ComponentStatusScreen`, `ComponentDetailScreen` |
 | View maintenance history? → Rate the mechanic? → Rate Mechanic Service | `HistoryScreen` → `showRateMechanic` → `rateMechanic` |
 | Maintenance due soon or overdue? → Save Reminder → Maintenance reminders switched on? → Show Local Notification → Receive Maintenance Reminder | `syncReminders(m)` → `Backend.addReminders` → `ReminderNotifier.show`; `showReminders` |
-| Maintenance due soon or overdue? → No → Record a service? → Yes → Record Maintenance / No → Continue Monitoring | `DashboardScreen` baris *Service schedule* (atau `ComponentStatusScreen`) → `ComponentDetailScreen` *Record Maintenance* → `RecordMaintenanceScreen` (servis yang dicatat tanpa menunggu reminder) |
+| Maintenance due soon or overdue? → No → Record a service? → Yes → Record Maintenance / No → Continue Monitoring | `ComponentDetailScreen` *Record maintenance* (dibuka dari baris *Service schedule* di `DashboardScreen` atau dari `ComponentStatusScreen`), `ComponentStatusScreen` *Record service* / *Log this service*, atau `HistoryScreen` *Record service* → `RecordMaintenanceScreen` (servis yang dicatat tanpa menunggu reminder) |
 | Perform → Record Maintenance → Attach service receipt? → Save Maintenance Record → Update Maintenance Schedule | `RecordMaintenanceScreen` → `ServiceReceipt.validateFile` → `saveRecord` → `MaintenanceSavedScreen` |
 | Continue using the application? → Log Out | `showLogOut` → `AppState.logout` |
 
