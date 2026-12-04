@@ -262,7 +262,20 @@ digambar lebih dari sekali pada satu halaman agar garis tidak bersilangan.
 16. **Pemeriksaan diagram.** `python tools/diagrams/check_drawio.py --baseline <versi lama>` memeriksa id unik, parent,
     kedua ujung setiap edge, id lama yang tetap ada, dan bahwa bentuk atau edge baru tidak bertumpuk dengan bentuk lain.
 
-## 11. Batasan
+## 11. Profil foto
+
+- Kolom `user_accounts.avatar_path` menyimpan path objek di bucket privat `avatars`
+  (`<user_id>/avatar-<time>.<ext>`, nama baru setiap unggah).
+- RPC `set_my_avatar(p_path)` menyimpan atau menghapus path milik pengguna yang login; hanya path di folder
+  miliknya sendiri yang diterima.
+- Method baru: `Backend.updateAvatar(...)`, `Backend.removeAvatar(...)`, `Backend.avatarUrl(...)`, dan
+  `AppState.updateMyPhoto(...)`, `AppState.removeMyPhoto()`, `AppState.myPhotoUrl()`.
+- Termasuk use case *Manage Profile & Notification Settings* (DFD 1.5): `owner/profile_screen.dart` (sheet foto)
+  mengunggah ke Storage `avatars` dan menulis profil ke D1 Users lewat RPC tersebut.
+- Diagrams to update: ERD (user_accounts.avatar_path), class diagram (UserAccount.avatarPath and the new methods),
+  DFD 1.5 (profile photo flow to D1 Users and the avatars storage).
+
+## 12. Batasan
 
 - Registrasi Mechanic dan Admin membutuhkan sesi login tepat setelah sign-up, sehingga opsi **Confirm email** di
   Supabase Auth harus dimatikan.

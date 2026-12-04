@@ -132,6 +132,15 @@ class DashColors {
 
   /// The background of a reminder card that has been read.
   static const readCard = Color(0xFFFAF9F7);
+
+  // Profile & Settings, from its reference (.review/reference/profile_mockup.html)
+
+  /// The avatar's circle while the user has no photo, and the off state of the notifications switch.
+  static const avatarEmpty = Color(0xFF3A3B38);
+  static const switchTrackOff = Color(0xFFD6D2CC);
+
+  /// The line under the email on the band ("Owner · 1 motorcycle · since …").
+  static final onHero60 = Colors.white.withValues(alpha: 0.60);
 }
 
 /// Text styles and spacing of the owner dashboard. The reference is laid out for a screen about

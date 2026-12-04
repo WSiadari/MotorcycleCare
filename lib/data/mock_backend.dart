@@ -167,6 +167,25 @@ class MockBackend implements Backend {
     return updated;
   }
 
+  @override
+  Future<UserAccount> updateAvatar(
+      {required UserAccount user, required String localPath, required String fileName}) async {
+    // demo mode has no storage: the path is the picked photo on this device, kept in memory like the rest
+    final updated = _user(user.userId).copyWith(avatarPath: localPath);
+    _replaceUser(updated);
+    return updated;
+  }
+
+  @override
+  Future<UserAccount> removeAvatar(UserAccount user) async {
+    final updated = _user(user.userId).copyWith(clearAvatar: true);
+    _replaceUser(updated);
+    return updated;
+  }
+
+  @override
+  Future<String?> avatarUrl(UserAccount user) async => _user(user.userId).avatarPath;
+
   void _replaceUser(UserAccount user) {
     final i = _users.indexWhere((u) => u.userId == user.userId);
     if (i >= 0) _users[i] = user;
@@ -208,7 +227,11 @@ class MockBackend implements Backend {
     _motorcycles.add(moto);
     // on_motorcycle_created trigger: first odometer reading
     final first = OdometerReading(
-        readingId: _id('o'), motorcycleId: moto.motorcycleId, valueKm: odometerKm, recordedAt: now, recordedBy: ownerId);
+        readingId: _id('o'),
+        motorcycleId: moto.motorcycleId,
+        valueKm: odometerKm,
+        recordedAt: now,
+        recordedBy: ownerId);
     _readings.add(first);
     return (moto, first);
   }
@@ -228,7 +251,11 @@ class MockBackend implements Backend {
       throw BackendException("Odometer can't be lower than the latest reading (${m.currentOdometer} km).");
     }
     final reading = OdometerReading(
-        readingId: _id('o'), motorcycleId: motorcycleId, valueKm: valueKm, recordedAt: DateTime.now(), recordedBy: recordedBy);
+        readingId: _id('o'),
+        motorcycleId: motorcycleId,
+        valueKm: valueKm,
+        recordedAt: DateTime.now(),
+        recordedBy: recordedBy);
     _readings.add(reading);
     m.applyReading(reading); // on_odometer_reading trigger
     return reading;
@@ -290,8 +317,7 @@ class MockBackend implements Backend {
   Future<List<MotorcycleOwner>> loadOwners() async => _users.whereType<MotorcycleOwner>().toList();
 
   @override
-  Future<List<ServiceJob>> loadJobs(String mechanicId) async =>
-      _jobs.where((j) => j.mechanicId == mechanicId).toList();
+  Future<List<ServiceJob>> loadJobs(String mechanicId) async => _jobs.where((j) => j.mechanicId == mechanicId).toList();
 
   @override
   Future<ServiceJob> saveJob(ServiceJob job) async {
@@ -319,7 +345,10 @@ class MockBackend implements Backend {
   @override
   Future<Review> addReview(Review review) async {
     // reviews: owner insert policy — the mechanic must have serviced one of the owner's motorcycles
-    final mine = {for (final m in _motorcycles) if (m.ownerId == review.ownerId) m.motorcycleId};
+    final mine = {
+      for (final m in _motorcycles)
+        if (m.ownerId == review.ownerId) m.motorcycleId
+    };
     if (!_records.any((r) => mine.contains(r.motorcycleId) && r.mechanicId == review.mechanicId)) {
       throw const BackendException('You can only rate a mechanic who serviced your motorcycle.');
     }
@@ -372,9 +401,7 @@ class MockBackend implements Backend {
   Future<UserAccount> updateUser(UserAccount user) async {
     final current = _user(user.userId);
     // private.set_user_role: an owner with motorcycles keeps the owner role
-    if (current is MotorcycleOwner &&
-        user is! MotorcycleOwner &&
-        _motorcycles.any((m) => m.ownerId == user.userId)) {
+    if (current is MotorcycleOwner && user is! MotorcycleOwner && _motorcycles.any((m) => m.ownerId == user.userId)) {
       throw const BackendException('This owner still has registered motorcycles, so the role can\'t be changed.');
     }
     final saved = user is Mechanic && user.workshop != null && user.workshop!.workshopId.isEmpty
@@ -446,15 +473,15 @@ class MockBackend implements Backend {
     // service_record_items.rule_id is "on delete restrict"
     final used = _records.where((r) => r.items.any((i) => i.ruleId == ruleId)).length;
     if (used > 0) {
-      throw BackendException('$used service record${used == 1 ? ' uses' : 's use'} this rule, so it cannot be deleted.');
+      throw BackendException(
+          '$used service record${used == 1 ? ' uses' : 's use'} this rule, so it cannot be deleted.');
     }
     _rules.removeWhere((r) => r.ruleId == ruleId);
     _reminders.removeWhere((r) => r.ruleId == ruleId);
   }
 
   @override
-  Future<List<ActivityLog>> loadActivityLogs() async =>
-      [..._logs]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  Future<List<ActivityLog>> loadActivityLogs() async => [..._logs]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
   Future<ActivityLog> addActivityLog(ActivityLog log) async {

@@ -78,7 +78,7 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect((app.currentUser! as MotorcycleOwner).notificationEnabled, isFalse);
-    expect(find.text('Log Out'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
   });
 
   testWidgets('owner: history shows the mechanic and lets the owner rate', (tester) async {

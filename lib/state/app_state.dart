@@ -236,6 +236,37 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Uploads the picked [localPath] as the signed-in user's profile photo. Null on success, else a message.
+  Future<String?> updateMyPhoto({required String localPath, required String fileName}) async {
+    final me = _currentUser!;
+    try {
+      _currentUser = await backend.updateAvatar(user: me, localPath: localPath, fileName: fileName);
+      _changed();
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
+  /// Removes the signed-in user's profile photo. Null on success, else a message.
+  Future<String?> removeMyPhoto() async {
+    final me = _currentUser!;
+    try {
+      _currentUser = await backend.removeAvatar(me);
+      _changed();
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
+  /// Something an Image can show for the signed-in user's photo, or null when there is none.
+  Future<String?> myPhotoUrl() async {
+    final me = _currentUser;
+    if (me == null) return null;
+    return backend.avatarUrl(me);
+  }
+
   // ---------------------------------------------------------------- catalog
   List<MotorcycleCatalog> get catalog => List.unmodifiable(_catalog);
 
@@ -312,9 +343,8 @@ class AppState extends ChangeNotifier {
   String? validateOdometer(Motorcycle m, int? valueKm) => OdometerReading.validate(m, valueKm);
 
   /// Newest first.
-  List<OdometerReading> readingsFor(Motorcycle m) =>
-      _readings.where((r) => r.motorcycleId == m.motorcycleId).toList()
-        ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
+  List<OdometerReading> readingsFor(Motorcycle m) => _readings.where((r) => r.motorcycleId == m.motorcycleId).toList()
+    ..sort((a, b) => b.recordedAt.compareTo(a.recordedAt));
 
   /// The reading saved when the motorcycle was registered: the status baseline of components
   /// that were never serviced.
@@ -328,8 +358,8 @@ class AppState extends ChangeNotifier {
 
   Future<String?> _saveReading(Motorcycle m, int valueKm) async {
     try {
-      final reading =
-          await backend.addOdometerReading(motorcycleId: m.motorcycleId, valueKm: valueKm, recordedBy: _currentUser!.userId);
+      final reading = await backend.addOdometerReading(
+          motorcycleId: m.motorcycleId, valueKm: valueKm, recordedBy: _currentUser!.userId);
       if (!_readings.any((r) => r.readingId == reading.readingId)) _readings.add(reading);
       m.applyReading(reading);
       await syncReminders(m);
@@ -409,9 +439,8 @@ class AppState extends ChangeNotifier {
   int unreadReminders(Motorcycle m) => remindersFor(m).where((r) => !r.isRead).length;
 
   /// The stored reminder behind a component status, if any.
-  Reminder? reminderFor(Motorcycle m, ComponentStatus s) => remindersFor(m)
-      .where((r) => r.ruleId == s.rule.ruleId && r.dueStatus == s.status)
-      .firstOrNull;
+  Reminder? reminderFor(Motorcycle m, ComponentStatus s) =>
+      remindersFor(m).where((r) => r.ruleId == s.rule.ruleId && r.dueStatus == s.status).firstOrNull;
 
   /// Stores the missing reminders for due-soon and overdue components and, for the owner's own
   /// motorcycle with notifications on, shows a local notification. Returns the new reminders.
@@ -554,8 +583,8 @@ extension MechanicState on AppState {
 
   UserAccount? ownerOf(Motorcycle m) => _users.where((u) => u.userId == m.ownerId).firstOrNull;
 
-  List<UserAccount> get owners => _users.whereType<MotorcycleOwner>().toList()
-    ..sort((a, b) => a.fullName.compareTo(b.fullName));
+  List<UserAccount> get owners =>
+      _users.whereType<MotorcycleOwner>().toList()..sort((a, b) => a.fullName.compareTo(b.fullName));
 
   Motorcycle? motorcycleById(String motorcycleId) =>
       _motorcycles.where((m) => m.motorcycleId == motorcycleId).firstOrNull;
@@ -603,8 +632,8 @@ extension MechanicState on AppState {
   }
 
   List<ServiceJob> get todaysJobs => _jobs.where((j) => j.status != JobStatus.done).toList()
-    ..sort((a, b) =>
-        a.status == b.status ? a.createdAt.compareTo(b.createdAt) : b.status.index.compareTo(a.status.index));
+    ..sort(
+        (a, b) => a.status == b.status ? a.createdAt.compareTo(b.createdAt) : b.status.index.compareTo(a.status.index));
 
   ServiceJob? openJobFor(Motorcycle m) =>
       _jobs.where((j) => j.motorcycleId == m.motorcycleId && j.status != JobStatus.done).firstOrNull;
@@ -676,8 +705,7 @@ extension MechanicState on AppState {
 
   List<Review> get reviews => List.unmodifiable(_reviews);
 
-  double get rating =>
-      _reviews.isEmpty ? 0 : _reviews.map((r) => r.rating).reduce((a, b) => a + b) / _reviews.length;
+  double get rating => _reviews.isEmpty ? 0 : _reviews.map((r) => r.rating).reduce((a, b) => a + b) / _reviews.length;
 
   Workshop? get workshop => currentMechanic?.workshop;
 }
