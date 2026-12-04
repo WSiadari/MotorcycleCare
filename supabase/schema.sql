@@ -51,6 +51,8 @@ create table if not exists public.user_accounts (
   created_at timestamptz not null default now()
 );
 create index if not exists user_accounts_role_id_idx on public.user_accounts (role_id);
+-- profile photo: object path in the "avatars" storage bucket, or null
+alter table public.user_accounts add column if not exists avatar_path text;
 
 create table if not exists public.motorcycle_owners (
   user_id              uuid primary key references public.user_accounts (user_id) on delete cascade,
@@ -550,6 +552,19 @@ returns void language sql security invoker set search_path = '' as $$
   select private.update_my_profile(p_full_name, p_phone, p_workshop_name, p_notification_enabled);
 $$;
 
+-- Profile photo path of the signed-in user; null removes it. Only a path in the user's own folder is accepted.
+create or replace function public.set_my_avatar(p_path text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if p_path is not null and p_path not like v_uid::text || '/%' then
+    raise exception 'Invalid photo path.' using errcode = 'check_violation';
+  end if;
+  update public.user_accounts set avatar_path = p_path where user_id = v_uid;
+end;
+$$;
+
 create or replace function public.admin_update_user(p_user_id uuid, p_full_name text, p_phone text,
                                                     p_role text, p_active boolean,
                                                     p_workshop_name text default null)
@@ -573,9 +588,11 @@ revoke execute on function private.handle_new_user(), private.handle_new_motorcy
 
 revoke execute on function public.register_role(text, text, text), public.discard_new_account(),
   public.update_my_profile(text, text, text, boolean),
+  public.set_my_avatar(text),
   public.admin_update_user(uuid, text, text, text, boolean, text) from public, anon;
 grant execute on function public.register_role(text, text, text), public.discard_new_account(),
   public.update_my_profile(text, text, text, boolean),
+  public.set_my_avatar(text),
   public.admin_update_user(uuid, text, text, text, boolean, text) to authenticated;
 
 -- Tables are reached by signed-in users only (RLS below decides which rows). anon gets nothing.
@@ -787,3 +804,28 @@ create policy "receipts: upload by recorder" on storage.objects for insert to au
 drop policy if exists "receipts: delete by recorder" on storage.objects;
 create policy "receipts: delete by recorder" on storage.objects for delete to authenticated
   using (bucket_id = 'receipts' and private.can_write_receipt_object(name));
+
+-- ================================================================ 8. profile photo storage
+-- Private bucket. New files: "<user_id>/avatar-<time>.<ext>". The user writes and removes only their own files;
+-- anyone who can read that user in public.user_accounts may read the photo (through a signed URL).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/heic'])
+on conflict (id) do update
+  set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "avatars: upload own" on storage.objects;
+create policy "avatars: upload own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "avatars: update own" on storage.objects;
+create policy "avatars: update own" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "avatars: delete own" on storage.objects;
+create policy "avatars: delete own" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "avatars: read" on storage.objects;
+create policy "avatars: read" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars'
+         and ((storage.foldername(name))[1] = (select auth.uid())::text
+              or exists (select 1 from public.user_accounts u
+                         where u.user_id::text = (storage.foldername(name))[1])));

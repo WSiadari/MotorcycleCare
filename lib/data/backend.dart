@@ -60,6 +60,15 @@ abstract class Backend {
     bool? notificationEnabled,
   });
 
+  /// Uploads the photo at [localPath] as [user]'s profile photo and saves its path. Returns the updated user.
+  Future<UserAccount> updateAvatar({required UserAccount user, required String localPath, required String fileName});
+
+  /// Removes [user]'s profile photo (file and path). Returns the updated user.
+  Future<UserAccount> removeAvatar(UserAccount user);
+
+  /// Something an Image can show for [user]'s photo: a temporary https link, a local file path, or null.
+  Future<String?> avatarUrl(UserAccount user);
+
   // ---------------------------------------------------------------- catalog
   Future<(List<MotorcycleCatalog>, List<MaintenanceRule>)> loadCatalog();
 

@@ -63,7 +63,10 @@ class Role {
   static const all = [
     Role(roleId: 1, roleName: UserRole.owner, description: 'Manages own motorcycles, odometer and maintenance records'),
     Role(roleId: 2, roleName: UserRole.mechanic, description: 'Searches motorcycles by plate and records services'),
-    Role(roleId: 3, roleName: UserRole.admin, description: 'Manages users, the motorcycle catalog and maintenance rules'),
+    Role(
+        roleId: 3,
+        roleName: UserRole.admin,
+        description: 'Manages users, the motorcycle catalog and maintenance rules'),
   ];
 
   static Role of(UserRole roleName) => all.firstWhere((r) => r.roleName == roleName);
@@ -77,6 +80,7 @@ sealed class UserAccount {
     required this.email,
     required this.fullName,
     this.phone,
+    this.avatarPath,
     this.active = true,
     this.createdAt,
   });
@@ -88,6 +92,7 @@ sealed class UserAccount {
     required String email,
     required String fullName,
     String? phone,
+    String? avatarPath,
     bool active = true,
     DateTime? createdAt,
     bool notificationEnabled = true,
@@ -100,6 +105,7 @@ sealed class UserAccount {
             email: email,
             fullName: fullName,
             phone: phone,
+            avatarPath: avatarPath,
             active: active,
             createdAt: createdAt,
             notificationEnabled: notificationEnabled),
@@ -108,6 +114,7 @@ sealed class UserAccount {
             email: email,
             fullName: fullName,
             phone: phone,
+            avatarPath: avatarPath,
             active: active,
             createdAt: createdAt,
             workshop: workshop),
@@ -116,6 +123,7 @@ sealed class UserAccount {
             email: email,
             fullName: fullName,
             phone: phone,
+            avatarPath: avatarPath,
             active: active,
             createdAt: createdAt,
             staffCode: staffCode),
@@ -125,6 +133,9 @@ sealed class UserAccount {
   final String email;
   final String fullName;
   final String? phone;
+
+  /// user_accounts.avatar_path: object path in the "avatars" storage bucket, or null.
+  final String? avatarPath;
   final bool active;
   final DateTime? createdAt;
 
@@ -135,10 +146,13 @@ sealed class UserAccount {
 
   String get firstName => fullName.trim().split(' ').first;
 
-  /// The same account with other values. A different [role] returns the matching subclass.
+  /// The same account with other values. A different [role] returns the matching subclass. Set [clearAvatar] to
+  /// remove the profile photo ([avatarPath] only sets a new one).
   UserAccount copyWith({
     String? fullName,
     String? phone,
+    String? avatarPath,
+    bool clearAvatar = false,
     bool? active,
     UserRole? role,
     bool? notificationEnabled,
@@ -152,6 +166,7 @@ sealed class UserAccount {
       email: email,
       fullName: fullName ?? this.fullName,
       phone: phone ?? this.phone,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
       active: active ?? this.active,
       createdAt: createdAt,
       notificationEnabled: notificationEnabled ?? (me is MotorcycleOwner ? me.notificationEnabled : true),
@@ -168,6 +183,7 @@ class MotorcycleOwner extends UserAccount {
     required super.email,
     required super.fullName,
     super.phone,
+    super.avatarPath,
     super.active,
     super.createdAt,
     this.notificationEnabled = true,
@@ -187,6 +203,7 @@ class Mechanic extends UserAccount {
     required super.email,
     required super.fullName,
     super.phone,
+    super.avatarPath,
     super.active,
     super.createdAt,
     this.workshop,
@@ -210,6 +227,7 @@ class Admin extends UserAccount {
     required super.email,
     required super.fullName,
     super.phone,
+    super.avatarPath,
     super.active,
     super.createdAt,
     this.staffCode,
@@ -405,11 +423,11 @@ class ServiceRecord {
 
   bool covers(String componentKey) => items.any((i) => i.componentKey == componentKey);
 
-  String? workFor(String componentKey) => items.where((i) => i.componentKey == componentKey).firstOrNull?.workDescription;
+  String? workFor(String componentKey) =>
+      items.where((i) => i.componentKey == componentKey).firstOrNull?.workDescription;
 
   /// Work descriptions without duplicates (a mechanic writes one note for all parts).
-  String get description =>
-      items.map((i) => i.workDescription.trim()).where((v) => v.isNotEmpty).toSet().join(' ');
+  String get description => items.map((i) => i.workDescription.trim()).where((v) => v.isNotEmpty).toSet().join(' ');
 
   ServiceRecord copyWith({
     String? recordId,
@@ -727,7 +745,10 @@ class SystemReport {
   /// Every catalog model with its number of maintenance rules, by name.
   final List<(MotorcycleCatalog, int)> rulesByModel;
 
-  List<MotorcycleCatalog> get modelsWithoutRules => [for (final (m, n) in rulesByModel) if (n == 0) m];
+  List<MotorcycleCatalog> get modelsWithoutRules => [
+        for (final (m, n) in rulesByModel)
+          if (n == 0) m
+      ];
 
   int get totalUsers => usersByRole.values.fold(0, (a, v) => a + v.$1 + v.$2);
 

@@ -11,10 +11,12 @@ class SupabaseBackend implements Backend {
   SupabaseClient get _db => Supabase.instance.client;
 
   static const _receiptBucket = 'receipts';
+  static const _avatarBucket = 'avatars';
 
   /// user_accounts with its role and subtype row (same select as the admin Edge Functions).
-  static const _accountSelect = 'user_id, email, full_name, phone, active, role_id, created_at, roles(role_name), '
-      'motorcycle_owners(notification_enabled), mechanics(workshop_id, workshops(*)), admins(staff_code)';
+  static const _accountSelect = 'user_id, email, full_name, phone, avatar_path, active, role_id, created_at, '
+      'roles(role_name), motorcycle_owners(notification_enabled), mechanics(workshop_id, workshops(*)), '
+      'admins(staff_code)';
 
   static const _recordSelect = '*, service_record_items(item_id, record_id, rule_id, work_description, '
       'maintenance_rules(component_key)), service_receipts(*), user_accounts(full_name)';
@@ -54,6 +56,7 @@ class SupabaseBackend implements Backend {
       email: r['email'] as String? ?? '',
       fullName: r['full_name'] as String? ?? '',
       phone: r['phone'] as String?,
+      avatarPath: r['avatar_path'] as String?,
       active: r['active'] as bool? ?? true,
       createdAt: r['created_at'] == null ? null : _ts(r['created_at']),
       notificationEnabled: owner?['notification_enabled'] as bool? ?? true,
@@ -286,7 +289,10 @@ class SupabaseBackend implements Backend {
   static BackendException _resetError(AuthException e) {
     final code = e.code ?? '';
     final m = e.message.toLowerCase();
-    if (e.statusCode == '429' || code.contains('rate_limit') || m.contains('rate limit') || m.contains('security purposes')) {
+    if (e.statusCode == '429' ||
+        code.contains('rate_limit') ||
+        m.contains('rate limit') ||
+        m.contains('security purposes')) {
       return const BackendException('Too many requests. Wait a minute, then try again.');
     }
     if (code == 'otp_expired' || m.contains('expired') || (m.contains('invalid') && m.contains('token'))) {
@@ -353,6 +359,82 @@ class SupabaseBackend implements Backend {
       throw _error(e);
     }
     return (await _myAccount())!;
+  }
+
+  /// "jpg" for "photo.JPEG" and so on: the same photo types a receipt accepts.
+  static String _photoExtension(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    final ext = dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();
+    if (ext.isEmpty) return 'jpg';
+    return ext == 'jpeg' ? 'jpg' : ext;
+  }
+
+  static String _photoMimeType(String extension) => switch (extension) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'heic' => 'image/heic',
+        _ => 'image/jpeg',
+      };
+
+  @override
+  Future<UserAccount> updateAvatar(
+      {required UserAccount user, required String localPath, required String fileName}) async {
+    final extension = _photoExtension(fileName);
+    // a new name each time, so an image cached under the old path is never shown again
+    final path = '${user.userId}/avatar-${DateTime.now().millisecondsSinceEpoch}.$extension';
+    final previous = user.avatarPath;
+    try {
+      await _db.storage.from(_avatarBucket).upload(
+            path,
+            File(localPath),
+            fileOptions: FileOptions(contentType: _photoMimeType(extension)),
+          );
+    } on StorageException catch (e) {
+      throw BackendException('The photo could not be uploaded (${e.message}). Please try again.');
+    }
+    try {
+      await _db.rpc('set_my_avatar', params: {'p_path': path});
+    } catch (e) {
+      // the path was not saved: do not leave the new file behind
+      try {
+        await _db.storage.from(_avatarBucket).remove([path]);
+      } catch (_) {}
+      if (e is PostgrestException) throw _error(e, 'The photo could not be saved (${e.message}).');
+      rethrow;
+    }
+    if (previous != null) {
+      try {
+        await _db.storage.from(_avatarBucket).remove([previous]);
+      } catch (_) {} // the new photo is saved already; an old file left behind is harmless
+    }
+    return (await _myAccount())!;
+  }
+
+  @override
+  Future<UserAccount> removeAvatar(UserAccount user) async {
+    final previous = user.avatarPath;
+    try {
+      await _db.rpc('set_my_avatar', params: {'p_path': null});
+    } on PostgrestException catch (e) {
+      throw _error(e, 'The photo could not be removed (${e.message}).');
+    }
+    if (previous != null) {
+      try {
+        await _db.storage.from(_avatarBucket).remove([previous]);
+      } catch (_) {}
+    }
+    return (await _myAccount())!;
+  }
+
+  @override
+  Future<String?> avatarUrl(UserAccount user) async {
+    final path = user.avatarPath;
+    if (path == null) return null;
+    try {
+      return await _db.storage.from(_avatarBucket).createSignedUrl(path, 60 * 60);
+    } catch (_) {
+      return null;
+    }
   }
 
   // ---------------------------------------------------------------- catalog
@@ -427,7 +509,8 @@ class SupabaseBackend implements Backend {
     try {
       final row = await _db
           .from('odometer_readings')
-          .insert({'motorcycle_id': motorcycleId, 'value_km': valueKm, 'recorded_by': recordedBy, 'recorded_at': _now()})
+          .insert(
+              {'motorcycle_id': motorcycleId, 'value_km': valueKm, 'recorded_by': recordedBy, 'recorded_at': _now()})
           .select()
           .single();
       return _reading(row); // current_odometer is updated by the on_odometer_reading trigger
@@ -467,13 +550,10 @@ class SupabaseBackend implements Backend {
     String? uploaded;
 
     try {
-      final itemRows = await _db
-          .from('service_record_items')
-          .insert([
-            for (final i in record.items)
-              {'record_id': recordId, 'rule_id': int.parse(i.ruleId), 'work_description': i.workDescription},
-          ])
-          .select('item_id, rule_id');
+      final itemRows = await _db.from('service_record_items').insert([
+        for (final i in record.items)
+          {'record_id': recordId, 'rule_id': int.parse(i.ruleId), 'work_description': i.workDescription},
+      ]).select('item_id, rule_id');
       final itemIds = {for (final r in itemRows) '${r['rule_id']}': '${r['item_id']}'};
 
       ServiceReceipt? receipt;
@@ -519,7 +599,8 @@ class SupabaseBackend implements Backend {
       }
       await _db.from('service_records').delete().eq('record_id', recordId);
       if (e is StorageException) {
-        throw BackendException('The receipt could not be uploaded (${e.message}). Nothing was saved, please try again.');
+        throw BackendException(
+            'The receipt could not be uploaded (${e.message}). Nothing was saved, please try again.');
       }
       if (e is PostgrestException) throw _error(e, 'Could not save the service record (${e.message}).');
       rethrow;
@@ -536,8 +617,8 @@ class SupabaseBackend implements Backend {
   // ---------------------------------------------------------------- reminders
   @override
   Future<List<Reminder>> loadReminders(List<String> motorcycleIds) async {
-    final rows = await _inChunks(motorcycleIds,
-        (part) => _db.from('reminders').select().inFilter('motorcycle_id', part).order('created_at'));
+    final rows = await _inChunks(
+        motorcycleIds, (part) => _db.from('reminders').select().inFilter('motorcycle_id', part).order('created_at'));
     return rows.map(_reminder).toList();
   }
 
@@ -545,19 +626,16 @@ class SupabaseBackend implements Backend {
   Future<List<Reminder>> addReminders(List<Reminder> reminders) async {
     if (reminders.isEmpty) return const [];
     // unique (motorcycle_id, rule_id, due_status): existing reminders are skipped, only new rows come back
-    final rows = await _db
-        .from('reminders')
-        .upsert([
-          for (final r in reminders)
-            {
-              'motorcycle_id': r.motorcycleId,
-              'rule_id': int.parse(r.ruleId),
-              'message': r.message,
-              'due_status': r.dueStatus.name,
-              'due_date': _date(r.dueDate),
-            },
-        ], onConflict: 'motorcycle_id,rule_id,due_status', ignoreDuplicates: true)
-        .select();
+    final rows = await _db.from('reminders').upsert([
+      for (final r in reminders)
+        {
+          'motorcycle_id': r.motorcycleId,
+          'rule_id': int.parse(r.ruleId),
+          'message': r.message,
+          'due_status': r.dueStatus.name,
+          'due_date': _date(r.dueDate),
+        },
+    ], onConflict: 'motorcycle_id,rule_id,due_status', ignoreDuplicates: true).select();
     return rows.map(_reminder).toList();
   }
 
@@ -644,8 +722,9 @@ class SupabaseBackend implements Backend {
     } on FunctionException catch (e) {
       final details = e.details;
       final message = details is Map ? details['error'] as String? : null;
-      throw BackendException(message ?? 'The admin service is not available (${e.status}). '
-          'Deploy the $name Edge Function (see README).');
+      throw BackendException(message ??
+          'The admin service is not available (${e.status}). '
+              'Deploy the $name Edge Function (see README).');
     }
   }
 
@@ -722,7 +801,8 @@ class SupabaseBackend implements Backend {
       if (e.code == '23503') {
         final used = await _db.from('motorcycles').select('motorcycle_id').eq('catalog_id', int.parse(catalogId));
         final n = used.length;
-        throw BackendException('$n registered motorcycle${n == 1 ? ' uses' : 's use'} this model, so it cannot be deleted.');
+        throw BackendException(
+            '$n registered motorcycle${n == 1 ? ' uses' : 's use'} this model, so it cannot be deleted.');
       }
       throw _error(e);
     }
