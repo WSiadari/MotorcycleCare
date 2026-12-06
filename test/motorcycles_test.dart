@@ -16,7 +16,7 @@ import 'package:motorcyclecare/utils/format.dart';
 import 'dashboard_support.dart' show RouteLog;
 import 'motorcycles_support.dart';
 
-const _catalogNote = 'Motorcycle types come from the catalog managed by Admin.';
+const _catalogNote = 'From the catalog managed by Admin.';
 
 /// WCAG contrast ratio of two opaque colours.
 double _contrast(Color a, Color b) {
