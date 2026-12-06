@@ -76,3 +76,8 @@ test/_tune/
 test/failures/
 
 supabase/.temp/
+
+# Release signing (never commit these)
+android/key.properties
+*.jks
+*.keystore
