@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../data/mock_data.dart';
+import '../../data/maintenance_defaults.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../utils/format.dart';
@@ -269,14 +269,6 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
     final r = widget.record;
     final receipt = r.receipt!;
     final m = app.motorcycleById(r.motorcycleId);
-    final lines = [
-      for (final k in r.componentKeys)
-        (MockData.receiptLabels[k] ?? k, m == null ? 0 : MockData.samplePrice(app.catalogOf(m).motorcycleType, k)),
-      if (r.byMechanic) ('Labor', MockData.labourFee),
-    ];
-    final total = lines.fold<int>(0, (a, l) => a + l.$2);
-    final number = '#${(r.workshopName ?? 'MC').split(' ').map((w) => w[0]).join().toUpperCase()}-'
-        '${r.serviceDate.year}-${r.serviceDate.month.toString().padLeft(2, '0')}${r.serviceDate.day.toString().padLeft(2, '0')}';
     return MechPage(
       header: const MechHeader('Receipt Detail'),
       bottom: [MechButton('Back to History', onTap: () => Navigator.of(context).maybePop())],
@@ -287,26 +279,10 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
             Row(spacing: 12, children: [
               const IconSquare('receipt'),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
-                  Text(r.workshopName ?? 'Self-service', style: mt(16, mXBold)),
-                  Text('Receipt $number', style: mt(12, mMedium, MC.muted)),
-                ]),
-              ),
+              Expanded(child: Text(r.workshopName ?? 'Self-service', style: mt(16, mXBold))),
             ]),
             const Divider(height: 1, color: MC.border),
-            if (receipt.isSample) ...[
-              for (final l in lines)
-                Row(children: [
-                  Expanded(child: Text(l.$1, style: mt(13, mMedium))),
-                  Text(fmtRupiah(l.$2), style: mt(13, mBold)),
-                ]),
-              const Divider(height: 1, color: MC.border),
-              Row(children: [
-                Expanded(child: Text('Total', style: mt(14, mBold))),
-                Text(fmtRupiah(total), style: mt(18, mXBold, MC.accentText)),
-              ]),
-            ] else if (receipt.localPath != null)
+            if (receipt.localPath != null)
               ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(receipt.localPath!), fit: BoxFit.cover))
             else
               FutureBuilder<String?>(

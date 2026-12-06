@@ -1626,24 +1626,6 @@ class _CodeBoxesState extends State<CodeBoxes> {
   }
 }
 
-/// "Demo code: 123456" (the digits in mono), shown with demo data only.
-class DemoCodeHint extends StatelessWidget {
-  const DemoCodeHint(this.code, {super.key});
-
-  final String code;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Text.rich(TextSpan(children: [
-        TextSpan(text: 'Demo code: ', style: AuthText.helper),
-        TextSpan(text: code, style: mono(13, FontWeight.w500, AppColors.text, 18 / 13)),
-      ])),
-    );
-  }
-}
-
 /// A banner under the hairline, over the form (success or error), as the rest of the app shows them.
 Widget authBanner(String text, {bool error = false, Key? key}) => Padding(
     key: key, padding: const EdgeInsets.only(bottom: 16), child: error ? ErrorBanner(text) : SuccessBanner(text));

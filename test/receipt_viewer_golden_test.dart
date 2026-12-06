@@ -5,7 +5,7 @@ import 'package:motorcyclecare/models/models.dart';
 
 import 'receipt_viewer_support.dart';
 
-/// The receipt viewer: the demo's sample receipt of the Vario's 14 Jun 2026 service at 360 x 780 and 320 x 640,
+/// The receipt viewer: a record without a photo (the Vario's 14 Jun 2026 service) at 360 x 780 and 320 x 640,
 /// and a receipt photo (test/fixtures/receipt_photo.png, as a file on this device) at 360 x 780 with its hint.
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -16,7 +16,7 @@ void main() {
   }
 
   for (final size in const [Size(360, 780), Size(320, 640)]) {
-    final name = 'receipt_viewer_sample_${size.width.round()}x${size.height.round()}';
+    final name = 'receipt_viewer_unavailable_${size.width.round()}x${size.height.round()}';
     testWidgets(name, (tester) async {
       await pumpReceipt(tester, size: size, build: (app) => demoRecord(app, 'r2'));
       await shoot(tester, name);

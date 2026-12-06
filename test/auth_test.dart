@@ -1,5 +1,3 @@
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +12,6 @@ import 'package:motorcyclecare/screens/auth/register_screen.dart';
 import 'package:motorcyclecare/screens/auth/welcome/guide_hero.dart';
 import 'package:motorcyclecare/screens/auth/welcome/mascot.dart';
 import 'package:motorcyclecare/state/app_state.dart';
-import 'package:motorcyclecare/widgets/app_icon.dart';
 import 'package:motorcyclecare/widgets/common.dart';
 
 import 'auth_support.dart';
@@ -116,57 +113,17 @@ void main() {
       }
     });
 
-    testWidgets('a demo segment fills the form, says so, and does not log in', (tester) async {
-      final app = await pumpAuth(tester, const LoginScreen());
-      expect(find.text('Try a demo account'), findsOneWidget);
-      await tester.tap(find.text('Mechanic'));
-      await tester.pump();
-      await settle(tester, rounds: 2);
-      expect(tester.widget<TextField>(input('Email')).controller!.text, 'budi@mail.com');
-      expect(tester.widget<TextField>(input('Password')).controller!.text, 'budi123');
-      expect(app.currentUser, isNull);
-      expect(find.byType(LoginScreen), findsOneWidget);
-      expect(find.text('Mechanic demo loaded.'), findsOneWidget);
-      expect(find.textContaining('Demo accounts ·'), findsNothing); // the old long note is gone
-    });
-
-    testWidgets('the demo panel: guide 64 dp, its status follows the segment, one segment checked', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('no demo panel: the guide is the mascot row above the form', (tester) async {
       await pumpAuth(tester, const LoginScreen());
-      final panelGuide = tester.widget<AuthGuide>(find.byType(AuthGuide));
-      expect(panelGuide.size, 64);
-      expect(panelGuide.balloon, isFalse);
-      expect(find.text(LoginScreen.pickRole), findsOneWidget);
-      expect(guideFigure(tester).mood, MascotMood.greet);
-      expect(find.byType(AuthSegments<UserRole>), findsOneWidget);
-      expect(tester.getSize(find.byType(AuthSegments<UserRole>)).height, AuthSegments.height);
-      for (final (role, line) in [
-        ('Owner', 'Owner demo loaded.'),
-        ('Admin', 'Admin demo loaded.'),
-        ('Mechanic', 'Mechanic demo loaded.'),
-      ]) {
-        await tester.tap(find.text(role));
-        await tester.pump();
-        await settle(tester, rounds: 2);
-        expect(find.text(line), findsOneWidget, reason: role);
-        expect(guideFigure(tester).mood, MascotMood.happy);
-        final checked = tester.getSemantics(find.bySemanticsLabel('Fill in the demo $role account'));
-        expect(checked.flagsCollection.isSelected, Tristate.isTrue);
-        // the check mark is in the chosen segment only
-        expect(
-            find.descendant(of: find.byType(AuthSegments<UserRole>), matching: find.byType(AppIcon)), findsOneWidget);
-      }
-      handle.dispose();
-    });
-
-    testWidgets('no demo panel with Supabase: the guide is a small row above the form', (tester) async {
-      await pumpAuth(tester, const LoginScreen(), app: AppState(RemoteLikeBackend()));
       expect(find.text('Try a demo account'), findsNothing);
-      expect(find.text('Owner'), findsNothing);
+      for (final role in ['Owner', 'Mechanic', 'Admin']) {
+        expect(find.text(role), findsNothing, reason: role);
+      }
       final row = tester.widget<AuthGuide>(find.byType(AuthGuide));
       expect(row.balloon, isTrue);
       expect(row.size, AuthGuide.mascotWidth);
       expect(guideState(tester).shownLine, LoginScreen.hello);
+      expect(guideFigure(tester).mood, MascotMood.greet);
       expect(tester.getRect(find.byType(AuthGuide)).bottom, lessThan(tester.getRect(field('Email')).top));
     });
 
@@ -321,7 +278,7 @@ void main() {
       await tapPrimary(tester, 'Send code');
       expect(find.text(ForgotPasswordScreen.sent), findsOneWidget);
       expect(guideState(tester).shownLine, ForgotPasswordScreen.checkEmail);
-      expect(find.text('Demo code: 123456'), findsOneWidget);
+      expect(find.textContaining('Demo code'), findsNothing);
       // the code is refused for an email without an account
       await tester.enterText(find.descendant(of: find.byType(CodeBoxes), matching: find.byType(TextField)), '123456');
       await tapPrimary(tester, 'Verify');
@@ -423,7 +380,7 @@ void main() {
       expect(boxDigits(tester), ['6', '5', '4', '3', '2', '1']);
     });
 
-    testWidgets('no demo code with Supabase', (tester) async {
+    testWidgets('no demo code with a Supabase-like backend either', (tester) async {
       await pumpAuth(tester, const ForgotPasswordScreen(email: 'rizky@mail.com'), app: AppState(RemoteLikeBackend()));
       await tapPrimary(tester, 'Send code');
       expect(find.text(ForgotPasswordScreen.sent), findsOneWidget);
@@ -453,11 +410,10 @@ void main() {
       await settle(tester, rounds: 2);
       expect(guideFigure(tester).visor, 1);
       expect(guideState(tester).shownLine, AuthGuide.visorLine);
-      expect(find.text(AuthGuide.visorLine), findsOneWidget); // the demo panel's status line says it
       await tester.tap(input('Email'));
       await settle(tester, rounds: 2);
       expect(guideFigure(tester).visor, 0);
-      expect(guideState(tester).shownLine, LoginScreen.pickRole);
+      expect(guideState(tester).shownLine, LoginScreen.hello);
     });
 
     testWidgets('the visor on Create account and on the new password too', (tester) async {

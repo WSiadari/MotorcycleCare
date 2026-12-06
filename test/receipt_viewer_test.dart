@@ -6,12 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:motorcyclecare/data/mock_backend.dart';
-import 'package:motorcyclecare/data/mock_data.dart';
 import 'package:motorcyclecare/models/models.dart';
-import 'package:motorcyclecare/screens/owner/dashboard_theme.dart';
 import 'package:motorcyclecare/screens/owner/receipt_viewer.dart';
 import 'package:motorcyclecare/state/app_state.dart';
-import 'package:motorcyclecare/utils/format.dart';
+import 'package:motorcyclecare/widgets/app_icon.dart';
 
 import 'receipt_viewer_support.dart';
 
@@ -162,45 +160,38 @@ void main() {
       expect(_key('receipt-error'), findsOneWidget);
     });
 
-    testWidgets('a local file that is gone falls back to the sample receipt', (tester) async {
+    testWidgets('a local file that is gone and no file in Storage: not available', (tester) async {
       await pumpReceipt(tester,
           build: (app) => demoRecord(app, 'r2',
               receipt:
                   const ServiceReceipt(recordId: 'r2', fileName: 'gone.jpg', localPath: 'test/fixtures/gone.jpg')));
       expect(find.byType(InteractiveViewer), findsNothing);
-      expect(_key('sample-card'), findsOneWidget);
+      expect(_key('receipt-unavailable'), findsOneWidget);
+      expect(find.text('This receipt photo is not available.'), findsOneWidget);
     });
   });
 
-  group('sample receipt', () {
-    testWidgets('pill, lines with the example prices, total, note; no zoom', (tester) async {
-      final app = await pumpReceipt(tester, build: (app) => demoRecord(app, 'r2'));
-      final r = demoRecord(app, 'r2');
-      expect(find.text('Sample receipt · demo data'), findsOneWidget);
-      expect(find.text('AHASS Sudirman'), findsOneWidget);
-      final type = app.catalogOf(app.selected!).motorcycleType;
-      var total = 0;
-      for (final k in r.componentKeys) {
-        final price = MockData.samplePrice(type, k);
-        total += price;
-        expect(find.text(MockData.receiptLabels[k] ?? k), findsOneWidget);
-        expect(find.text(fmtRupiah(price)), findsWidgets);
-      }
-      expect(find.text('Labour'), findsOneWidget);
-      total += MockData.labourFee;
-      expect(_text(tester, _key('sample-total')), fmtRupiah(total));
-      expect(tester.widget<Text>(_key('sample-total')).style!.color, DashColors.link);
-      expect(find.text('Example prices for the demo. A real receipt is the photo attached to the service.'),
-          findsOneWidget);
-      expect(find.byType(InteractiveViewer), findsNothing);
-      expect(_key('receipt-file'), findsNothing);
-    });
-
-    testWidgets('self-service: "Self service", no labour', (tester) async {
-      await pumpReceipt(tester, build: (app) => demoRecord(app, 'r3'));
-      expect(find.text('Self service'), findsOneWidget);
-      expect(find.text('Labour'), findsNothing);
-    });
+  group('no photo', () {
+    for (final id in ['r2', 'r3']) {
+      testWidgets('record $id without a file: the receipt icon and "not available", no Try again, no prices',
+          (tester) async {
+        await pumpReceipt(tester, build: (app) => demoRecord(app, id));
+        final state = _key('receipt-unavailable');
+        expect(state, findsOneWidget);
+        expect(find.text('This receipt photo is not available.'), findsOneWidget);
+        expect(find.descendant(of: state, matching: find.byType(AppIcon)), findsOneWidget);
+        expect(tester.widget<AppIcon>(find.descendant(of: state, matching: find.byType(AppIcon))).name, 'receipt');
+        expect(_key('receipt-retry'), findsNothing);
+        expect(find.text('Try again'), findsNothing);
+        expect(find.textContaining('Sample receipt'), findsNothing);
+        expect(find.textContaining('demo'), findsNothing);
+        expect(find.textContaining('Rp'), findsNothing);
+        expect(find.text('Total'), findsNothing);
+        expect(find.text('Labour'), findsNothing);
+        expect(find.byType(InteractiveViewer), findsNothing);
+        expect(_key('receipt-file'), findsNothing);
+      });
+    }
   });
 
   testWidgets('no share, save, download, export or print anywhere in the viewer', (tester) async {
@@ -251,17 +242,13 @@ void main() {
     const bg = Color(0xFF111211);
     final hintBg = _over(Colors.white.withValues(alpha: 0.12), bg);
     const amber = Color(0xFFF2B652);
-    final pillBg = _over(amber.withValues(alpha: 0.16), bg);
     final pairs = {
       'title': (Colors.white, bg),
       'subtitle (70 %)': (_over(Colors.white.withValues(alpha: 0.7), bg), bg),
-      'file name and note (60 %)': (_over(Colors.white.withValues(alpha: 0.6), bg), bg),
+      'file name (60 %)': (_over(Colors.white.withValues(alpha: 0.6), bg), bg),
       'hint (85 % on 12 %)': (_over(Colors.white.withValues(alpha: 0.85), hintBg), hintBg),
-      'sample pill': (amber, pillBg),
       'Try again': (amber, bg),
-      'error and loading text': (_over(Colors.white.withValues(alpha: 0.85), bg), bg),
-      'card labels': (DashColors.secondary, DashColors.card),
-      'card total': (DashColors.link, DashColors.card),
+      'error, loading and not available text': (_over(Colors.white.withValues(alpha: 0.85), bg), bg),
     };
     for (final MapEntry(key: what, value: (fg, bg)) in pairs.entries) {
       expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: what);

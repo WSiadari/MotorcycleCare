@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../theme/motion.dart';
@@ -16,8 +15,8 @@ import 'dashboard_theme.dart';
 
 // The service receipt of a record, full screen (Read Service Receipts, store D8 Service Receipts): the photo the
 // workshop's receipt was saved as (a file on this device, or the file in Supabase Storage through its signed
-// link), which can be zoomed; or, for the demo records that have no file, the sample receipt. Only shows the
-// receipt: nothing is shared, saved or exported. The reference (.review/reference/receipt_viewer_mockup.html) is
+// link), which can be zoomed; or, for a record without a file, a line saying the photo is not available. Only
+// shows the receipt: nothing is shared, saved or exported. The reference (.review/reference/receipt_viewer_mockup.html) is
 // drawn 360 dp wide; sizes follow the width as on the other owner screens ([DashType]).
 
 /// The reference's regular text (400 in its HTML) is drawn a step heavier in its picture, as heavy as Medium (as
@@ -27,7 +26,7 @@ const _regular = FontWeight.w500;
 /// The viewer's background, behind the status and navigation bars.
 const _background = Color(0xFF111211);
 
-/// The sample pill's and Try again's amber.
+/// Try again's amber.
 const _amber = Color(0xFFF2B652);
 
 final _white85 = Colors.white.withValues(alpha: 0.85);
@@ -70,7 +69,7 @@ Future<void> showReceipt(BuildContext context, ServiceRecord record) {
 }
 
 /// The receipt of [record]: the top bar (close, "Service receipt", the record), then the photo (local file, or
-/// online through the signed link) or, without a file, the sample receipt.
+/// online through the signed link) or, without a file, a line saying it is not available.
 class ReceiptViewer extends StatelessWidget {
   const ReceiptViewer({super.key, required this.record});
 
@@ -95,7 +94,7 @@ class ReceiptViewer extends StatelessWidget {
     } else if (receipt.storagePath != null) {
       body = _OnlineReceipt(t: t, app: app, record: record);
     } else {
-      body = _SampleReceipt(t: t, app: app, record: record);
+      body = _Unavailable(t: t);
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -486,109 +485,28 @@ class _Failed extends StatelessWidget {
       );
 }
 
-/// The demo's sample receipt (a record without a file): its lines with the example prices of
-/// [MockData.samplePrice] (and the labour of a mechanic's service) and the total. Not zoomable.
-class _SampleReceipt extends StatelessWidget {
-  const _SampleReceipt({required this.t, required this.app, required this.record});
+/// A record without a photo (no file on this device, none in Storage): the receipt icon and a line, as the
+/// load failure shows it, without Try again.
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.t});
 
   final DashType t;
-  final AppState app;
-  final ServiceRecord record;
 
-  static const pill = 'Sample receipt · demo data';
-  static const note = 'Example prices for the demo. A real receipt is the photo attached to the service.';
+  static const message = 'This receipt photo is not available.';
 
   @override
-  Widget build(BuildContext context) {
-    final moto = app.selected!;
-    final lines = <(String, int)>[
-      for (final k in record.componentKeys)
-        (MockData.receiptLabels[k] ?? k, MockData.samplePrice(app.catalogOf(moto).motorcycleType, k)),
-      if (record.byMechanic) ('Labour', MockData.labourFee),
-    ];
-    final total = lines.fold<int>(0, (a, l) => a + l.$2);
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    const hairline = BoxDecoration(border: Border(top: BorderSide(color: DashColors.hairline)));
-
-    Widget row(String label, String value, {bool isTotal = false}) => Container(
-          decoration: hairline,
-          padding: EdgeInsets.symmetric(vertical: t.gap(10)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Text(label,
-                  style: isTotal
-                      ? t.style(14, FontWeight.w700, DashColors.ink)
-                      : t.style(14, _regular, DashColors.secondary)),
+  Widget build(BuildContext context) => Center(
+        key: const ValueKey('receipt-unavailable'),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(t.gap(32), 0, t.gap(32), MediaQuery.paddingOf(context).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // AppIcon draws its colour opaque: the 60 % white of the file name comes from the opacity
+            ExcludeSemantics(
+              child: Opacity(opacity: 0.6, child: AppIcon('receipt', color: Colors.white, size: t.gap(32))),
             ),
-            SizedBox(width: t.gap(12)),
-            Text(value,
-                key: isTotal ? const ValueKey('sample-total') : null,
-                style: isTotal
-                    ? t.style(14, FontWeight.w700, DashColors.link)
-                    : t.style(14, FontWeight.w600, DashColors.ink)),
+            SizedBox(height: t.gap(14)),
+            Text(message, textAlign: TextAlign.center, style: t.style(14, _regular, _white85, height: 1.4)),
           ]),
-        );
-
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight),
-          child: Center(
-            child: Padding(
-              // centred above the reference's empty bottom line (14 + 26 dp)
-              padding: EdgeInsets.fromLTRB(t.gap(16), 0, t.gap(16), t.gap(40) + bottom),
-              child: ConstrainedBox(
-                // the card is 290 dp inside its 18 dp padding (CSS content-box), the note 290 dp
-                constraints: BoxConstraints(maxWidth: t.gap(290 + 2 * 18)),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    key: const ValueKey('sample-pill'),
-                    padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(5)),
-                    decoration: BoxDecoration(
-                      color: _amber.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(pill, textAlign: TextAlign.center, style: t.style(12, FontWeight.w600, _amber)),
-                  ),
-                  SizedBox(height: t.gap(14)),
-                  Container(
-                    key: const ValueKey('sample-card'),
-                    width: double.infinity,
-                    padding: EdgeInsets.fromLTRB(t.gap(18), t.gap(18), t.gap(18), t.gap(8)),
-                    decoration: BoxDecoration(
-                      color: DashColors.card,
-                      borderRadius: BorderRadius.circular(t.gap(dashCardRadius)),
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(record.workshopName ?? 'Self service', style: t.style(16, FontWeight.w700, DashColors.ink)),
-                      SizedBox(height: t.gap(2)),
-                      Text(
-                        [
-                          keepTogether(fmtDate(record.serviceDate)),
-                          moto.plateNumber.replaceAll(' ', ' '),
-                          keepTogether(fmtKm(record.odometerKm)),
-                        ].join(' · '),
-                        style: t.style(12, _regular, DashColors.secondary),
-                      ),
-                      SizedBox(height: t.gap(12)),
-                      for (final l in lines) row(l.$1, fmtRupiah(l.$2)),
-                      row('Total', fmtRupiah(total), isTotal: true),
-                    ]),
-                  ),
-                  SizedBox(height: t.gap(14)),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: t.gap(290)),
-                    child: Text(note,
-                        key: const ValueKey('sample-note'),
-                        textAlign: TextAlign.center,
-                        style: t.style(12, _regular, _white60, height: 1.5)),
-                  ),
-                ]),
-              ),
-            ),
-          ),
         ),
-      ),
-    );
-  }
+      );
 }

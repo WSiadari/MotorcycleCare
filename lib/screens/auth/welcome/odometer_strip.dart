@@ -66,7 +66,7 @@ class OdometerStrip extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Semantics(
-                label: 'Odometer, ${fmtNum(whole)} kilometres, demo data',
+                label: 'Odometer, ${fmtNum(whole)} kilometres, example',
                 child: ExcludeSemantics(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Odometer', style: sans(11, FontWeight.w500, AppColors.muted, 14 / 11)),
@@ -85,7 +85,7 @@ class OdometerStrip extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Text('Demo data', style: sans(11, FontWeight.w500, AppColors.muted, 14 / 11)),
+              Text('Example', style: sans(11, FontWeight.w500, AppColors.muted, 14 / 11)),
             ]),
             const SizedBox(height: 4),
             ExcludeSemantics(
@@ -335,7 +335,7 @@ class _LineAlpha extends InheritedWidget {
 
 /// Status of every component at [km], for the figure's semantics label.
 String figureSummary(int km) {
-  final parts = <String>['Demo motorcycle at ${fmtNum(km)} km.'];
+  final parts = <String>['Example motorcycle at ${fmtNum(km)} km.'];
   for (final c in WelcomeDemo.components) {
     final st = WelcomeDemo.statusAt(c, km);
     parts.add('${c.label} ${statusWord(st.status).toLowerCase()}.');

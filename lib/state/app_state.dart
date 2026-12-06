@@ -11,7 +11,9 @@ import '../utils/format.dart';
 class AppState extends ChangeNotifier {
   AppState(this.backend, {ReminderNotifier? notifier}) : notifier = notifier ?? const SilentReminderNotifier();
 
-  /// Demo data, no setup needed.
+  /// Test fixture: used only by the automated tests, never by the app.
+  ///
+  /// The in-memory demo data ([MockBackend]), no setup needed.
   factory AppState.seeded({ReminderNotifier? notifier}) => AppState(MockBackend(), notifier: notifier);
 
   final Backend backend;
