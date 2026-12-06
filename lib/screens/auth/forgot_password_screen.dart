@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/backend.dart';
-import '../../data/mock_backend.dart';
 import '../../state/app_state.dart';
 import '../../widgets/common.dart';
 import 'auth_kit.dart';
@@ -253,7 +252,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
       ];
 
-  List<Widget> _codeStep(bool demo) {
+  List<Widget> _codeStep() {
     final left = _resendLeft;
     return [
       Text(ForgotPasswordScreen.sent, style: AuthText.body),
@@ -277,7 +276,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         onSubmitted: (_) => _verify(),
       ),
       if (_codeError != null) AuthError(_codeError!),
-      if (demo) const DemoCodeHint(MockBackend.resetCode),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
@@ -316,7 +314,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final demo = AppScope.of(context).backend.isDemo;
     final (mood, line) = _guide;
     return PopScope(
       canPop: _step == 1,
@@ -349,7 +346,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: switch (_step) {
                 1 => _emailStep(),
-                2 => _codeStep(demo),
+                2 => _codeStep(),
                 _ => _passwordStep(),
               },
             ),

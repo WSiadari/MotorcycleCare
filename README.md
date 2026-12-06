@@ -54,11 +54,11 @@ mencapai 100 % (km atau bulan, mana yang lebih dulu).
 
 ```
 lib/
-├── main.dart          # entry point, memilih backend demo atau Supabase
+├── main.dart          # entry point: koneksi Supabase, atau layar setup bila belum dikonfigurasi
 ├── app.dart           # MaterialApp dan pemulihan sesi login
 ├── config.dart        # URL dan key Supabase dari --dart-define
 ├── models/            # model domain, sesuai tabel database
-├── data/              # interface Backend, data demo, dan implementasi Supabase
+├── data/              # interface Backend, implementasi Supabase, dan data uji (mock_*) untuk tes otomatis
 ├── state/             # AppState: state dan logika aplikasi untuk semua role
 ├── services/          # notifikasi pengingat lokal
 ├── screens/           # layar aplikasi: auth/, owner/, mechanic/, admin/
@@ -78,37 +78,37 @@ supabase/
 - Flutter SDK 3.22 atau lebih baru
 - Android SDK (melalui Android Studio), dengan emulator atau perangkat Android
 
-**Mode data demo**
+**Koneksi Supabase wajib**
+
+Aplikasi selalu memakai Supabase. Siapkan project Supabase lebih dulu (lihat [Konfigurasi Supabase](#konfigurasi-supabase)),
+lalu jalankan:
 
 ```bash
 flutter pub get
-flutter run
+flutter run --dart-define-from-file=supabase.json
 ```
 
-Tanpa konfigurasi Supabase, aplikasi berjalan dengan data demo di memori. Data kembali ke kondisi awal setiap
-kali aplikasi dibuka ulang.
+Tanpa `supabase.json`, aplikasi hanya menampilkan layar setup (*MotorcycleCare is not set up*) beserta perintah di
+atas; tidak ada data demo dan tidak ada jalan masuk ke aplikasi.
 
 **Build APK**
 
 ```bash
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=supabase.json
 ```
 
 File APK ada di `build/app/outputs/flutter-apk/app-release.apk`.
 
-## Akun Demo
+## Akun
 
-| Role | Email | Password |
-|---|---|---|
-| Motorcycle Owner | rizky@mail.com | rizky123 |
-| Mechanic | budi@mail.com | budi123 |
-| Admin | dina@mail.com | dina123 |
+Aplikasi tidak menyediakan akun demo. Akun dibuat di aplikasi lewat **Create account** (Motorcycle Owner, Mechanic,
+atau Admin), atau oleh Admin di menu pengelolaan user. Registrasi Admin memerlukan staff code dari
+`supabase/seed.sql`, yaitu `ADM-2026`.
 
-Di mode demo, layar Log in menampilkan chip **Try a demo account** (Owner, Mechanic, Admin) yang mengisi email dan
-password akun di atas tanpa langsung login. Untuk registrasi akun Admin baru, gunakan staff code `ADM-2026`. Kode
-reset password untuk semua akun demo adalah `123456`. Akun demo lainnya tercantum di `lib/data/mock_data.dart`.
+Data demo di memori (`lib/data/mock_backend.dart` dan `lib/data/mock_data.dart`) hanya dipakai oleh tes otomatis
+(`flutter test`), tidak pernah oleh aplikasi.
 
-## Konfigurasi Supabase (opsional)
+## Konfigurasi Supabase
 
 1. Buat project baru di Supabase.
 2. Di SQL Editor, jalankan `supabase/schema.sql`, lalu `supabase/seed.sql`. Untuk project yang masih memakai
@@ -147,8 +147,7 @@ reset password untuk semua akun demo adalah `123456`. Akun demo lainnya tercantu
    flutter run --dart-define-from-file=supabase.json
    ```
 
-`.vscode/launch.json` juga menyediakan dua konfigurasi: **MotorcycleCare (Supabase)** dan
-**MotorcycleCare (demo data)**.
+`.vscode/launch.json` juga menyediakan konfigurasi **MotorcycleCare (Supabase)** yang menjalankan perintah di atas.
 
 ## Dokumen Desain
 

@@ -9,7 +9,7 @@ import 'package:motorcyclecare/state/app_state.dart';
 
 import 'auth_support.dart';
 
-/// Log in (demo data, Supabase-like, and with the keyboard up), Create account (both steps, owner) and Reset
+/// Log in (with the test data, Supabase-like, and with the keyboard up), Create account (both steps, owner) and Reset
 /// password (three steps) at 360 x 780, opened over a first page as from the welcome screen.
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);

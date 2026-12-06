@@ -1,6 +1,6 @@
 /// Supabase settings are passed at build time so keys stay out of the code:
 ///   flutter run --dart-define-from-file=supabase.json
-/// Without them the app runs with the built-in demo data.
+/// Without them the app only shows the setup screen (SetupRequiredScreen).
 class AppConfig {
   AppConfig._();
 

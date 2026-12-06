@@ -2,8 +2,9 @@ import '../models/models.dart';
 import 'backend.dart';
 import 'mock_data.dart';
 
-/// In-memory backend with sample data. Used when Supabase is not configured.
-/// It follows the same rules as supabase/schema.sql (triggers, unique keys, server checks),
+/// Test fixture: used only by the automated tests, never by the app.
+///
+/// In-memory backend with sample data. It follows the same rules as supabase/schema.sql (triggers, unique keys, server checks),
 /// so the demo behaves like the real database.
 class MockBackend implements Backend {
   final _users = MockData.buildUsers();
