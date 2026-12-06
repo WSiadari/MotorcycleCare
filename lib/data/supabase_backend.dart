@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
@@ -185,12 +187,59 @@ class SupabaseBackend implements Backend {
   }
 
   static BackendException _error(PostgrestException e, [String? fallback]) {
+    final offline = offlineError(e);
+    if (offline != null) return offline;
+    // the fallbacks quote the message, so a message with an address in it is not shown at all
+    if (_hasUri(e.message)) return const BackendException(genericMessage);
     // RAISE EXCEPTION messages from private.* functions and triggers are written for users.
     if (e.code == 'P0001' || e.code == '23514' || e.code == '42501' || e.code == 'P0002') {
       return BackendException(e.message);
     }
     return BackendException(fallback ?? 'Something went wrong (${e.message}).');
   }
+
+  static const offlineMessage = 'No internet connection. Check your connection and try again.';
+
+  /// For failures whose own text is not fit to show (the same words as AppState.friendlyError's fallback).
+  static const genericMessage = 'Something went wrong. Check your internet connection and try again.';
+
+  /// Lowercased pieces of the text of a failed request when the device cannot reach the server.
+  static const _offlineMarkers = [
+    'failed host lookup',
+    'socketexception',
+    'clientexception',
+    'connection closed',
+    'connection refused',
+    'connection reset',
+    'connection timed out',
+    'network is unreachable',
+    'operation timed out',
+  ];
+
+  /// A [BackendException] with [offlineMessage] when [e] is a connectivity failure, otherwise null.
+  @visibleForTesting
+  static BackendException? offlineError(Object e) {
+    final offline = switch (e) {
+      SocketException() || TimeoutException() => true,
+      // without a status code the request never got an answer; 5xx answers are server errors
+      AuthRetryableFetchException(:final statusCode) => statusCode == null,
+      _ => false,
+    };
+    if (offline) return const BackendException(offlineMessage);
+    final text = e.toString().toLowerCase();
+    return _offlineMarkers.any(text.contains) ? const BackendException(offlineMessage) : null;
+  }
+
+  static final _uri = RegExp(r'[a-z][a-z0-9+.-]*://|\buri=', caseSensitive: false);
+
+  /// True when [message] holds an address (the SDK quotes the request URL in network errors).
+  static bool _hasUri(String message) => _uri.hasMatch(message);
+
+  /// An auth message that is not one of the recognised cases: Supabase's own words, unless they
+  /// come from a failed request (which can quote the request URL) or hold an address.
+  static BackendException _otherAuthError(AuthException e) => e is AuthRetryableFetchException || _hasUri(e.message)
+      ? const BackendException(genericMessage)
+      : BackendException(e.message);
 
   // ---------------------------------------------------------------- auth
   @override
@@ -214,14 +263,7 @@ class SupabaseBackend implements Backend {
     try {
       await _db.auth.signInWithPassword(email: email.trim(), password: password);
     } on AuthException catch (e) {
-      final m = e.message.toLowerCase();
-      if (m.contains('invalid login credentials')) {
-        throw const BackendException('Email or password is incorrect. Please try again.');
-      }
-      if (m.contains('email not confirmed')) {
-        throw const BackendException('Confirm your email first. Open the link we sent to your inbox, then log in.');
-      }
-      throw BackendException(e.message);
+      throw signInError(e);
     }
     final me = await _myAccount();
     if (me == null) {
@@ -249,11 +291,7 @@ class SupabaseBackend implements Backend {
       // Only the display name goes into the metadata. The database never reads a role from it.
       res = await _db.auth.signUp(email: email.trim(), password: password, data: {'full_name': fullName.trim()});
     } on AuthException catch (e) {
-      final m = e.message.toLowerCase();
-      if (m.contains('already registered') || m.contains('already exists')) {
-        throw const BackendException('An account with this email already exists. Log in instead.');
-      }
-      throw BackendException(e.message);
+      throw signUpError(e);
     }
     if (res.session == null) {
       if (role != UserRole.owner) {
@@ -285,8 +323,38 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> signOut() => _db.auth.signOut();
 
+  /// Log in auth errors in words for users.
+  @visibleForTesting
+  static BackendException signInError(AuthException e) {
+    final offline = offlineError(e);
+    if (offline != null) return offline;
+    final m = e.message.toLowerCase();
+    if (m.contains('invalid login credentials')) {
+      return const BackendException('Email or password is incorrect. Please try again.');
+    }
+    if (m.contains('email not confirmed')) {
+      return const BackendException('Confirm your email first. Open the link we sent to your inbox, then log in.');
+    }
+    return _otherAuthError(e);
+  }
+
+  /// Registration auth errors in words for users.
+  @visibleForTesting
+  static BackendException signUpError(AuthException e) {
+    final offline = offlineError(e);
+    if (offline != null) return offline;
+    final m = e.message.toLowerCase();
+    if (m.contains('already registered') || m.contains('already exists')) {
+      return const BackendException('An account with this email already exists. Log in instead.');
+    }
+    return _otherAuthError(e);
+  }
+
   /// Auth errors of the reset flow in words for users; the rest keep Supabase's message.
-  static BackendException _resetError(AuthException e) {
+  @visibleForTesting
+  static BackendException resetError(AuthException e) {
+    final offline = offlineError(e);
+    if (offline != null) return offline;
     final code = e.code ?? '';
     final m = e.message.toLowerCase();
     if (e.statusCode == '429' ||
@@ -304,7 +372,7 @@ class SupabaseBackend implements Backend {
     if (code == 'weak_password' || m.contains('password should be')) {
       return const BackendException('Use at least 8 characters.');
     }
-    return BackendException(e.message);
+    return _otherAuthError(e);
   }
 
   @override
@@ -313,7 +381,7 @@ class SupabaseBackend implements Backend {
       // the "Reset Password" email template carries {{ .Token }}, the 6-digit code (see README)
       await _db.auth.resetPasswordForEmail(email.trim());
     } on AuthException catch (e) {
-      throw _resetError(e);
+      throw resetError(e);
     }
   }
 
@@ -323,7 +391,7 @@ class SupabaseBackend implements Backend {
       // a valid recovery code signs the account in for the password change that follows
       await _db.auth.verifyOTP(email: email.trim(), token: code.trim(), type: OtpType.recovery);
     } on AuthException catch (e) {
-      throw _resetError(e);
+      throw resetError(e);
     }
   }
 
@@ -334,7 +402,7 @@ class SupabaseBackend implements Backend {
       await _db.auth.updateUser(UserAttributes(password: newPassword));
     } on AuthException catch (e) {
       // the recovery session stays, so another password can be tried
-      throw _resetError(e);
+      throw resetError(e);
     }
     // the user logs in again with the new password
     await _db.auth.signOut();
