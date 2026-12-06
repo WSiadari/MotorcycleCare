@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,8 +8,29 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing: android/key.properties (storePassword, keyPassword, keyAlias, storeFile), kept out of git.
+// See https://docs.flutter.dev/deployment/android#configure-signing-in-gradle
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
+/** A value of key.properties; fails (naming the key, never its value) when it is missing. */
+fun keystoreValue(key: String): String =
+    keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("android/key.properties has no \"$key\". It needs storePassword, keyPassword, keyAlias and storeFile.")
+
+/** The keystore of key.properties' storeFile: absolute, or relative to android/app or to android/. */
+fun releaseStoreFile(): File {
+    val path = keystoreValue("storeFile")
+    return listOf(file(path), rootProject.file(path)).firstOrNull { it.exists() }
+        ?: throw GradleException("The keystore named by storeFile in android/key.properties was not found.")
+}
+
 android {
-    namespace = "com.example.motorcyclecare"
+    namespace = "id.yumi.motorcyclecare"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -18,8 +42,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.motorcyclecare"
+        applicationId = "id.yumi.motorcyclecare"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -32,12 +55,35 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreValue("keyAlias")
+                keyPassword = keystoreValue("keyPassword")
+                storeFile = releaseStoreFile()
+                storePassword = keystoreValue("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never the debug key: without key.properties a release build stops (see below).
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
+    }
+}
+
+// Debug builds work without key.properties; a release build without it fails with this message instead of
+// being signed with the debug key.
+gradle.taskGraph.whenReady {
+    if (!hasReleaseKeystore && allTasks.any { it.project == project && it.name.contains("Release") }) {
+        throw GradleException(
+            "Release build needs android/key.properties (storePassword, keyPassword, keyAlias, storeFile) and its " +
+                "keystore. See https://docs.flutter.dev/deployment/android#configure-signing-in-gradle",
+        )
     }
 }
 
