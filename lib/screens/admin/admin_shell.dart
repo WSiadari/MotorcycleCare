@@ -278,6 +278,7 @@ void adminSnack(BuildContext context, String text, {String? action, VoidCallback
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(text),
+        persist: false,
         action: action == null ? null : SnackBarAction(label: action, textColor: AppColors.accentSoft, onPressed: onAction!),
       ));
 
