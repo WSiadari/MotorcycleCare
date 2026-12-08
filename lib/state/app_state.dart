@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/backend.dart';
 import '../data/mock_backend.dart';
+import '../data/supabase_backend.dart';
 import '../models/models.dart';
 import '../services/reminder_notifier.dart';
 import '../utils/format.dart';
@@ -40,6 +41,8 @@ class AppState extends ChangeNotifier {
 
   static String friendlyError(Object e) {
     if (e is BackendException) return e.message;
+    // a request that never reached the server is not a PostgrestException, so it gets here unwrapped
+    if (SupabaseBackend.offlineError(e) case final offline?) return offline.message;
     debugPrint('MotorcycleCare error: $e');
     return 'Something went wrong. Check your internet connection and try again.';
   }

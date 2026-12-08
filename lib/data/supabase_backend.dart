@@ -217,7 +217,6 @@ class SupabaseBackend implements Backend {
   ];
 
   /// A [BackendException] with [offlineMessage] when [e] is a connectivity failure, otherwise null.
-  @visibleForTesting
   static BackendException? offlineError(Object e) {
     final offline = switch (e) {
       SocketException() || TimeoutException() => true,

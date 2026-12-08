@@ -568,7 +568,7 @@ class _CatalogTabState extends State<_CatalogTab> {
           AdminRow(
             icon: 'bike',
             title: c.name,
-            subtitle: '${c.modelYear} · ${app.rulesForCatalog(c.catalogId).length} maintenance rules',
+            subtitle: '${c.modelYear} · ${_rules(app.rulesForCatalog(c.catalogId).length, 'maintenance rule')}',
             trailing: Badge2.type(c.motorcycleType),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ModelFormScreen(model: c))),
           ),
@@ -603,7 +603,7 @@ class _RulesTab extends StatelessWidget {
               AdminRow(
                 icon: 'bike',
                 title: c.name,
-                subtitle: '${c.motorcycleType.label} · ${c.modelYear} · ${app.rulesForCatalog(c.catalogId).length} rules',
+                subtitle: '${c.motorcycleType.label} · ${c.modelYear} · ${_rules(app.rulesForCatalog(c.catalogId).length, 'rule')}',
                 trailing: c.catalogId == model.catalogId ? const AppIcon('check', color: AppColors.accentStrong, size: 18) : null,
                 onTap: () => Navigator.of(sheet).pop(c.catalogId),
               ),
@@ -760,3 +760,6 @@ Future<void> _logOut(BuildContext context) => showAppSheet(context, title: 'Log 
       }),
       AppButton('Cancel', kind: ButtonKind.secondary, onPressed: () => Navigator.of(sheet).pop()),
     ]);
+
+/// "1 rule", "6 rules".
+String _rules(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';

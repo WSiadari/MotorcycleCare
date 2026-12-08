@@ -134,7 +134,7 @@ class _RecordMaintenanceScreenState extends State<RecordMaintenanceScreen> {
       _kmError = km == null
           ? 'Enter the odometer at the time of service.'
           : km < minKm
-              ? 'Must be at least ${fmtKm(minKm)} (${_minReason(rules)}).'
+              ? 'Must be at least ${fmtKm(minKm)} (${_minReason(app, moto, rules, minKm)}).'
               : km > moto.currentOdometer + AppState.maxOdometerJump
                   ? 'That number looks too high.'
                   : null;
@@ -172,7 +172,10 @@ class _RecordMaintenanceScreenState extends State<RecordMaintenanceScreen> {
     Navigator.of(context).pushReplacement(MaintenanceSavedScreen.route(record));
   }
 
-  String _minReason(List<MaintenanceRule> rules) {
+  String _minReason(AppState app, Motorcycle moto, List<MaintenanceRule> rules, int minKm) {
+    // no ticked part was serviced above the first reading: the limit is that reading, not a service
+    final fromService = _items.any((k) => app.lastServiceOf(moto, k)?.odometerKm == minKm);
+    if (!fromService) return 'first odometer reading';
     if (_items.length == 1) {
       final name = rules.firstWhere((r) => r.componentKey == _items.first).componentName.toLowerCase();
       return 'last $name service';
@@ -289,7 +292,7 @@ class _RecordMaintenanceScreenState extends State<RecordMaintenanceScreen> {
     final hint = _kmError ??
         (_items.isEmpty
             ? 'Pick a component to see the minimum km.'
-            : 'At least ${fmtKm(minKm)} (${_minReason(rules)}).');
+            : 'At least ${fmtKm(minKm)} (${_minReason(app, moto, rules, minKm)}).');
     final card2 = _Card(t: t, key: _card2, children: [
       _CardHeading(t: t, number: '2', title: 'When?'),
       if (stacked) ...[

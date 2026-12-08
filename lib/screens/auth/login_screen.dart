@@ -38,6 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hide = true;
   bool _busy = false;
   bool _passwordUpdated = false;
+  late bool _justRegistered = widget.justRegistered;
   String? _error, _emailError, _passwordError;
 
   @override
@@ -56,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   (MascotMood, String) get _guide {
     if (_error != null) return (MascotMood.worried, LoginScreen.failed);
-    if (widget.justRegistered || _passwordUpdated) return (MascotMood.happy, LoginScreen.allSet);
+    if (_justRegistered || _passwordUpdated) return (MascotMood.happy, LoginScreen.allSet);
     return (MascotMood.greet, LoginScreen.hello);
   }
 
@@ -77,8 +78,9 @@ class _LoginScreenState extends State<LoginScreen> {
     if (err != null) {
       setState(() {
         _error = err;
-        // "Password updated" next to the error would say the opposite
+        // "Password updated" or "Account created" next to the error would say the opposite
         _passwordUpdated = false;
+        _justRegistered = false;
       });
       _showError();
       return;
@@ -134,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
       content: [
         guide,
         const SizedBox(height: 16),
-        if (widget.justRegistered)
+        if (_justRegistered)
           authBanner(widget.needsConfirmation
               ? 'Account created. Open the confirmation link in your email, then log in.'
               : 'Account created. Log in to add your first motorcycle.')
