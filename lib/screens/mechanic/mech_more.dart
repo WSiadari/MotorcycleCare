@@ -154,7 +154,7 @@ class DoneTodayScreen extends StatelessWidget {
           decoration: BoxDecoration(gradient: MC.gradient, borderRadius: BorderRadius.circular(20)),
           child: Row(spacing: 12, children: [
             Text('${list.length}', style: mt(32, mXBold, Colors.white)),
-            Text('services completed today\n${fmtDate(today())}', style: mt(12, mSemi, MC.heroText, 1.4)),
+            Text('${list.length == 1 ? 'service' : 'services'} completed today\n${fmtDate(today())}', style: mt(12, mSemi, MC.heroText, 1.4)),
           ]),
         ),
         if (list.isEmpty) MechCard(child: Text('No services completed yet today.', style: mt(13, mMedium, MC.muted))),
@@ -241,7 +241,9 @@ class OverdueFlagsScreen extends StatelessWidget {
         flags.isEmpty
             ? const InfoBanner('No overdue components on your motorcycles.', icon: 'check')
             : InfoBanner(
-                '${flags.length} component${flags.length == 1 ? '' : 's'} passed their service limit and need attention.',
+                flags.length == 1
+                    ? '1 component passed its service limit and needs attention.'
+                    : '${flags.length} components passed their service limit and need attention.',
                 danger: true),
         for (final (m, s) in flags)
           MechCard(

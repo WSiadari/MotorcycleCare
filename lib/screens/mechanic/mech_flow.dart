@@ -651,7 +651,7 @@ class _AttachReceiptScreenState extends State<AttachReceiptScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
                   Text(receipt.fileName, overflow: TextOverflow.ellipsis, style: mt(14, mBold)),
-                  Text('${(receipt.sizeBytes / 1048576).toStringAsFixed(1)} MB · Attached', style: mt(12, mMedium, MC.muted)),
+                  Text('${_fileSize(receipt.sizeBytes)} · Attached', style: mt(12, mMedium, MC.muted)),
                 ]),
               ),
               IconButton(
@@ -754,7 +754,7 @@ class _ReviewServiceScreenState extends State<ReviewServiceScreen> {
                 Text(
                     d.receipt == null
                         ? 'Skipped · tap to attach'
-                        : '${(d.receipt!.sizeBytes / 1048576).toStringAsFixed(1)} MB · Attached',
+                        : '${_fileSize(d.receipt!.sizeBytes)} · Attached',
                     style: mt(12, mMedium, MC.muted)),
               ]),
             ),
@@ -920,7 +920,12 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
               error: _errors['owner'] != null,
               onTap: () async {
                 final o = await _pick('Select Owner', [for (final u in app.owners) (u, u.fullName, 'Registered customer')]);
-                if (o != null) setState(() => _owner = o);
+                if (o != null) {
+                  setState(() {
+                    _owner = o;
+                    _errors.remove('owner');
+                  });
+                }
               },
             )),
         MechField('Motorcycle Type',
@@ -934,6 +939,7 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
                 if (t != null && t != _type) {
                   setState(() {
                     _type = t;
+                    _errors.remove('type');
                     _make = null;
                     _model = null;
                     _year = null;
@@ -953,11 +959,14 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
                   onTap: () async {
                     final mk = await _pick('Select Make', [
                       for (final mk in makes)
-                        (mk, mk, '${catalog.where((c) => c.make == mk && c.motorcycleType == _type).length} models'),
+                        if ({for (final c in catalog.where((c) => c.make == mk && c.motorcycleType == _type)) c.model}.length
+                            case final n)
+                          (mk, mk, '$n model${n == 1 ? '' : 's'}'),
                     ]);
                     if (mk != null && mk != _make) {
                       setState(() {
                         _make = mk;
+                        _errors.remove('make');
                         _model = null;
                         _year = null;
                       });
@@ -978,8 +987,10 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
                     if (md != null) {
                       setState(() {
                         _model = md;
+                        _errors.remove('model');
                         final ys = [for (final c in _models(app)) c.modelYear];
                         _year = ys.length == 1 ? ys.first : null;
+                        if (_year != null) _errors.remove('year');
                       });
                     }
                   },
@@ -997,7 +1008,12 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
                   error: _errors['year'] != null,
                   onTap: () async {
                     final y = await _pick('Model Year', [for (final y in years) (y, '$y', null)]);
-                    if (y != null) setState(() => _year = y);
+                    if (y != null) {
+                      setState(() {
+                        _year = y;
+                        _errors.remove('year');
+                      });
+                    }
                   },
                 )),
           ),
@@ -1010,6 +1026,9 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
                   digitsOnly: true,
                   keyboardType: TextInputType.number,
                   error: _errors['km'] != null,
+                  onChanged: (_) {
+                    if (_errors.containsKey('km')) setState(() => _errors.remove('km'));
+                  },
                 )),
           ),
         ]),
@@ -1022,6 +1041,9 @@ class _AddMotorcycleScreenState extends State<AddMotorcycleScreen> {
               hint: 'B 9999 ZZZ',
               caps: TextCapitalization.characters,
               error: _errors['plate'] != null,
+              onChanged: (_) {
+                if (_errors.containsKey('plate')) setState(() => _errors.remove('plate'));
+              },
             )),
       ],
     );
@@ -1078,3 +1100,7 @@ class MotorcycleAddedScreen extends StatelessWidget {
     );
   }
 }
+
+// a receipt photo is often well under 1 MB, which read as "0.0 MB"
+String _fileSize(int bytes) =>
+    bytes < 1048576 ? '${(bytes / 1024).ceil()} KB' : '${(bytes / 1048576).toStringAsFixed(1)} MB';
