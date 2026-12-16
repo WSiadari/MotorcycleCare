@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'demo_date.dart';
 import 'odometer_support.dart';
 
 /// Odometer history of the demo owner's Honda Vario 160 (six readings) at 360 x 780 and 320 x 640, with text at
@@ -31,8 +32,9 @@ void main() {
     });
   }
 
-  testWidgets('odometer_starting_only_360x780', (tester) async {
+  // the motorcycle is added "today": on the fixed demo day, as in the image
+  testWidgets('odometer_starting_only_360x780', (tester) => onDemoDay(() async {
     await pumpOdometer(tester, prepare: addBareMotorcycle);
     await shoot(tester, 'odometer_starting_only_360x780');
-  });
+  }));
 }

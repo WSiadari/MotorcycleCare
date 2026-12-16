@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/backend.dart';
@@ -476,7 +477,7 @@ class AppState extends ChangeNotifier {
   /// Stores the missing reminders for due-soon and overdue components and, for the owner's own
   /// motorcycle with notifications on, shows a local notification. Returns the new reminders.
   Future<List<Reminder>> syncReminders(Motorcycle m) async {
-    final now = DateTime.now();
+    final now = clock.now();
     final candidates = <Reminder>[
       for (final s in statusesFor(m))
         if (Reminder.fromStatus(m, s, now: now) case final r? when !_reminders.any(r.sameKey)) r,

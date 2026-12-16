@@ -12,6 +12,7 @@ import 'package:motorcyclecare/screens/owner/record_maintenance_screen.dart';
 import 'package:motorcyclecare/state/app_state.dart';
 
 import 'component_detail_support.dart';
+import 'demo_date.dart';
 
 double _contrast(Color a, Color b) {
   double lum(Color c) {
@@ -111,8 +112,9 @@ void main() {
   });
 
   group('band', () {
+    // the time row depends on today: on the demo day Gear Oil is 5.8 of 6 months old (not due yet in time)
     testWidgets('overdue: pill, headline, "Was due at", both rows and their colours, the due point at 100/106',
-        (tester) async {
+        (tester) => onDemoDay(() async {
       final app = await pumpDetail(tester);
       final m = app.selected!;
       final s = app.statusOf(m, app.ruleFor(m, 'gear'));
@@ -138,7 +140,7 @@ void main() {
       // not due yet in time: the due point at the end
       final timeTrack = tester.getRect(_in('progress-time', find.byType(BandTrack)));
       expect(tester.getRect(_in('progress-time', _key('due-marker'))).right, closeTo(timeTrack.right, 0.5));
-    });
+    }));
 
     testWidgets('due soon and on track: their pill, headline colour and "Due at"', (tester) async {
       await pumpDetail(tester, component: 'engine');
