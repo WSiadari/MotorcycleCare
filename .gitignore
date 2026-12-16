@@ -81,3 +81,6 @@ supabase/.temp/
 android/key.properties
 *.jks
 *.keystore
+
+# Testing screenshots: the evidence is embedded in the .xlsx, the PNGs stay local
+docs/testing/screenshots/
