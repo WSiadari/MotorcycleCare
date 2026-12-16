@@ -436,6 +436,32 @@ class AppState extends ChangeNotifier {
     return list;
   }
 
+  // ---------------------------------------------------------------- odometer estimate
+  /// Estimated odometer today from the stored readings, or null when there are too few. Read-only.
+  OdometerEstimate? estimateFor(Motorcycle m) => OdometerEstimate.from(readingsFor(m), today: today());
+
+  /// Components that are on track by the real odometer but due soon or overdue by the estimated one
+  /// (same base km and date as [statusOf]). Empty when there is no estimate. For a later
+  /// "Check your odometer?" prompt; read-only.
+  List<ComponentStatus> dueByEstimate(Motorcycle m) {
+    final estimate = estimateFor(m);
+    if (estimate == null) return const [];
+    return [
+      for (final real in statusesFor(m))
+        if (real.status == MaintenanceStatus.onTrack)
+          if (ComponentStatus.calculate(
+            rule: real.rule,
+            currentKm: estimate.estimatedKm,
+            baseKm: real.baseKm,
+            baseDate: real.baseDate,
+            lastRecord: real.lastRecord,
+            today: today(),
+          )
+              case final s when s.status != MaintenanceStatus.onTrack)
+            s,
+    ];
+  }
+
   // ---------------------------------------------------------------- reminders
   /// Stored reminders of [m], newest first.
   List<Reminder> remindersFor(Motorcycle m) => _reminders.where((r) => r.motorcycleId == m.motorcycleId).toList()

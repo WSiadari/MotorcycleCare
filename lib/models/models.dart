@@ -376,6 +376,73 @@ class OdometerReading {
   }
 }
 
+/// Estimated odometer for a day without a reading, from the average distance per day of the
+/// stored readings (not stored). Works with calendar days.
+class OdometerEstimate {
+  const OdometerEstimate({
+    required this.lastKm,
+    required this.lastDate,
+    required this.kmPerDay,
+    required this.estimatedKm,
+    required this.daysSinceLast,
+  });
+
+  /// The latest real reading and its day.
+  final int lastKm;
+  final DateTime lastDate;
+
+  /// Average distance per day of the readings used.
+  final double kmPerDay;
+
+  /// Estimated odometer on `today`, never lower than [lastKm].
+  final int estimatedKm;
+
+  /// Days from [lastDate] to `today` (0 when `today` is on or before it).
+  final int daysSinceLast;
+
+  /// Only readings up to this many days before the latest one are used (all of them when fewer than two are).
+  static const windowDays = 180;
+
+  /// A shorter span between the first and last reading used is too little to trust.
+  static const minSpanDays = 7;
+
+  /// Sanity cap on the distance per day (about 667 km).
+  static const maxKmPerDay = OdometerReading.maxJumpKm / 30;
+
+  /// The estimate for [today], or null with fewer than two readings, a span under [minSpanDays] or no
+  /// distance ridden. [readings] can be in any order.
+  static OdometerEstimate? from(List<OdometerReading> readings, {required DateTime today}) {
+    if (readings.length < 2) return null;
+    final sorted = [...readings]..sort((a, b) {
+        final byDate = a.recordedAt.compareTo(b.recordedAt);
+        return byDate != 0 ? byDate : a.valueKm.compareTo(b.valueKm);
+      });
+    final last = sorted.last;
+    final lastDate = dateOnly(last.recordedAt);
+    final recent = sorted.where((r) => _daysBetween(r.recordedAt, lastDate) <= windowDays).toList();
+    final used = recent.length >= 2 ? recent : sorted;
+    final first = used.first;
+    final span = _daysBetween(first.recordedAt, lastDate);
+    final km = last.valueKm - first.valueKm;
+    if (span < minSpanDays || km <= 0) return null;
+    final perDay = km / span > maxKmPerDay ? maxKmPerDay : km / span;
+    final days = _daysBetween(lastDate, today);
+    final since = days < 0 ? 0 : days;
+    final added = (perDay * since).round();
+    return OdometerEstimate(
+      lastKm: last.valueKm,
+      lastDate: lastDate,
+      kmPerDay: perDay,
+      estimatedKm: last.valueKm + (added < 0 ? 0 : added),
+      daysSinceLast: since,
+    );
+  }
+
+  /// Calendar days from [from] to [to] (counted in UTC, so a daylight saving change does not shift it).
+  static int _daysBetween(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+}
+
 // ====================================================================== service records
 /// service_records
 class ServiceRecord {
