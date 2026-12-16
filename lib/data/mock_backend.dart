@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 import '../models/models.dart';
 import 'backend.dart';
 import 'mock_data.dart';
@@ -215,7 +217,7 @@ class MockBackend implements Backend {
       throw BackendException('Plate $plateNumber is already registered in MotorcycleCare.');
     }
     if (_user(ownerId) is! MotorcycleOwner) throw const BackendException('Choose a motorcycle owner.');
-    final now = DateTime.now();
+    final now = clock.now();
     final moto = Motorcycle(
       motorcycleId: _id('m'),
       ownerId: ownerId,

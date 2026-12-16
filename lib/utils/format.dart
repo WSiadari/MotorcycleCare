@@ -1,3 +1,5 @@
+import 'package:clock/clock.dart';
+
 /// Formatting helpers.
 String fmtNum(num value) {
   final n = value.round();
@@ -22,7 +24,8 @@ String fmtDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-DateTime today() => dateOnly(DateTime.now());
+/// Today's date. [clock] is the real time in the app; tests can fix it with `withClock`.
+DateTime today() => dateOnly(clock.now());
 
 DateTime addMonths(DateTime d, int months) {
   final total = d.month - 1 + months;
@@ -47,7 +50,7 @@ String fmtMonthYear(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
 /// "5 min ago", "2 h ago", "Yesterday", "3 days ago", "2 weeks ago"
 String timeAgo(DateTime d) {
-  final diff = DateTime.now().difference(d);
+  final diff = clock.now().difference(d);
   if (diff.inMinutes < 1) return 'Just now';
   if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
   if (diff.inHours < 24 && dateOnly(d) == today()) return '${diff.inHours} h ago';
